@@ -35,6 +35,7 @@ export async function open(file = 'CVAPP.html', viewport = { width: 1400, height
     if (u.includes('font-awesome') && u.endsWith('all.min.css')) return send(NM + '@fortawesome/fontawesome-free/css/all.min.css');
     if ((m = u.match(/font-awesome\/[\d.]+\/webfonts\/(.+)$/))) return send(NM + '@fortawesome/fontawesome-free/webfonts/' + m[1]);
     if (u.includes('pdf-lib') && u.endsWith('pdf-lib.min.js')) return send(NM + 'pdf-lib/dist/pdf-lib.min.js');
+    if (u.includes('/docx@') && u.endsWith('index.iife.js')) return send(NM + 'docx/dist/index.iife.js');
     if (u.includes('html-to-image') && u.endsWith('.js')) return send(NM + 'html-to-image/dist/html-to-image.js');
     if ((m = u.match(/pdfjs-dist@[\d.]+\/(?:legacy\/)?build\/(.+)$/))) return send(NM + 'pdfjs-dist/build/' + m[1]);
     if ((m = u.match(/fontsource\/fonts\/([a-z-]+)@latest\/latin-(\d+)-normal\.ttf$/))) { if (opts.noTtf || opts.noFonts) return nf(); const p = T + `fonts/${m[1]}-latin-${m[2]}-normal.ttf`; return fs.existsSync(p) ? send(p) : nf(); }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.23.1">
+<meta name="app-version" content="v0.23.2">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1485,11 +1485,14 @@ showDlPanel(msg||('Si la descarga de "'+name+'" no comenzó o no se abrió el cu
 }
 
 /* ===== Exportar / Importar (JSON) ===== */
+/* Datos del CV (mismo formato que «Exportar Datos»): también van dentro del .zip de «Guardar CV» */
+function cvDataJson(){
+const content=JSON.parse(snap(CV_KEYS));delete content.sectionSpacing;delete content.expSpacing;
+return JSON.stringify({app:'editor-cv-argentina',version:2,exportedAt:new Date().toISOString(),content:content},null,2);
+}
 function exportCV(opts){
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-const content=JSON.parse(snap(CV_KEYS));delete content.sectionSpacing;delete content.expSpacing;
-const data={app:'editor-cv-argentina',version:2,exportedAt:new Date().toISOString(),content:content};
-const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+const blob=new Blob([cvDataJson()],{type:'application/json'});
 const fname='cv-datos-'+new Date().toISOString().slice(0,10)+'.json';
 saveRecoveryBackup('exportar datos');
 triggerDownload(blob,fname);
@@ -2042,12 +2045,15 @@ recordEditor();
 window.addEventListener('load',()=>{syncEditorUI();updateTypographyMarks();});
 
 /* ===== Exportar / Importar la Configuración del Editor (sin lo configurado desde la Vista Previa) ===== */
-function exportEditorConfig(opts){
-if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+/* Configuración del Editor (mismo formato que «Exportar Configuración del Editor»): también va dentro del .zip de «Guardar CV» */
+function cvConfigJson(){
 commitEditor();syncTypoStore();
 const o={};ED_KEYS.forEach(k=>{o[k]=clone(cvState[k]);});
-const data={app:'editor-cv-argentina',type:'editor-config',version:1,exportedAt:new Date().toISOString(),config:o};
-const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+return JSON.stringify({app:'editor-cv-argentina',type:'editor-config',version:1,exportedAt:new Date().toISOString(),config:o},null,2);
+}
+function exportEditorConfig(opts){
+if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+const blob=new Blob([cvConfigJson()],{type:'application/json'});
 const fname='cv-configuracion-editor-'+new Date().toISOString().slice(0,10)+'.json';
 triggerDownload(blob,fname);
 if(!(opts&&opts.silent===true))offerDownloadHelp(blob,fname);
@@ -2620,7 +2626,7 @@ host.removeChild(sheet);
 }
 try{doc.getInfoDict().set(PDFLib.PDFName.of('CVAPPData'),PDFLib.PDFString.of(cvxB64(JSON.stringify(cvxReimportData(allText)))));}catch(e){console.warn(e);}
 const bytes=await doc.save();
-downloadBlob(new Blob([bytes],{type:'application/pdf'}),fname);
+return {blob:new Blob([bytes],{type:'application/pdf'}),name:fname};
 }finally{host.remove();}
 }
 
@@ -2743,7 +2749,7 @@ styles:{default:{document:{run:{font:font,size:B,color:dark}}}},
 sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:680,bottom:680,left:850,right:850}}},children:children}]
 });
 const blob=await D.Packer.toBlob(docu);
-downloadBlob(blob,cvFileName('docx'));
+return {blob:blob,name:cvFileName('docx')};
 }
 
 /* ===== Importar PDF: vuelca el contenido (y en modo «Completa» también el formato) en la Vista Previa editable =====
@@ -3302,6 +3308,45 @@ out.push({type:type,value:v,icon:true});
 return out.slice(0,20);
 }
 
+/* ===== .zip sin librerías (método «guardado», sin compresión: PDF y .docx ya vienen comprimidos) ===== */
+let _crcT=null;
+function crc32(b){
+if(!_crcT){_crcT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;_crcT[n]=c>>>0;}}
+let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=_crcT[(c^b[i])&255]^(c>>>8);
+return (c^0xFFFFFFFF)>>>0;
+}
+async function makeZip(files){
+const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF,dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+for(const f of files){
+const data=f.data instanceof Uint8Array?f.data:(typeof f.data==='string'?enc.encode(f.data):new Uint8Array(await f.data.arrayBuffer()));
+const nm=enc.encode(f.name),crc=crc32(data);
+const h=new DataView(new ArrayBuffer(30));
+h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);
+h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);
+h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+const c=new DataView(new ArrayBuffer(46));
+c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);
+c.setUint16(12,dt,true);c.setUint16(14,dd,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);
+c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+parts.push(new Uint8Array(h.buffer),nm,data);cen.push(new Uint8Array(c.buffer),nm);
+off+=30+nm.length+data.length;
+}
+const csz=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));
+e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csz,true);e.setUint32(16,off,true);
+return new Blob(parts.concat(cen,[new Uint8Array(e.buffer)]),{type:'application/zip'});
+}
+/* «Guardar CV»: descarga el PDF o .docx y además un .zip con ese archivo + Datos (_DatosCV.json) + Configuración (_ConfiguracionCV.json) */
+async function cvBundleZip(file,fmt){
+const base=file.name.replace(/\.[^.]+$/,'');
+const zipName=base+'_'+fmt+'.zip';
+const blob=await makeZip([
+{name:file.name,data:file.blob},
+{name:base+'_DatosCV.json',data:cvDataJson()},
+{name:base+'_ConfiguracionCV.json',data:cvConfigJson()}
+]);
+return {blob:blob,name:zipName};
+}
 let _saving=false;
 async function saveCVAs(fmt){
 closeSaveMenu();
@@ -3312,8 +3357,20 @@ const btn=document.getElementById('btn-save-cv'),lbl=btn&&btn.querySelector('.lb
 if(btn){btn.disabled=true;lbl.textContent='Generando '+(fmt==='pdf'?'PDF':'Word')+'…';}
 try{
 const run=fmt==='pdf'?exportPDF():exportDOCX();
-await Promise.race([run,new Promise((_,rej)=>setTimeout(()=>rej(new Error('la exportación tardó demasiado. Tus datos siguen en pantalla; probá de nuevo')),150000))]);
-cfgToast('Archivo '+(fmt==='pdf'?'PDF':'Word (.docx)')+' generado.');
+const file=await Promise.race([run,new Promise((_,rej)=>setTimeout(()=>rej(new Error('la exportación tardó demasiado. Tus datos siguen en pantalla; probá de nuevo')),150000))]);
+const kind=fmt==='pdf'?'PDF':'Word (.docx)';
+triggerDownload(file.blob,file.name);
+let zip=null;
+try{zip=await cvBundleZip(file,fmt);}catch(ez){console.error(ez);}
+if(zip){
+/* Segunda descarga: algunos navegadores piden permiso para «descargar varios archivos»; si la bloquean, queda el botón */
+setTimeout(()=>triggerDownload(zip.blob,zip.name),400);
+offerDownloadHelp(file.blob,file.name,[{text:'Descargar el .zip de nuevo',fn:()=>triggerDownload(zip.blob,zip.name),close:false}],'Se generaron 2 descargas: "'+file.name+'" y "'+zip.name+'" (con el '+kind+', los Datos y la Configuración en .json). Si alguna no comenzó, usá los botones. Si el navegador pregunta si permitís descargar varios archivos, elegí Permitir.');
+cfgToast('Archivo '+kind+' y .zip generados.');
+}else{
+offerDownloadHelp(file.blob,file.name);
+cfgToast('Archivo '+kind+' generado (no se pudo armar el .zip).',true);
+}
 }catch(err){
 console.error(err);
 cfgToast('No se pudo generar el archivo: '+(err&&err.message?err.message:'revisá tu conexión e intentá de nuevo'),true);
