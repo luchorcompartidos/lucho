@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.22.2">
+<meta name="app-version" content="v0.23.0">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1895,6 +1895,27 @@ c.style.cssText='position:absolute;left:0;top:'+(-k*297)+'mm;height:'+(n*297)+'m
 s.appendChild(c);box.appendChild(s);
 }
 document.body.appendChild(box);
+flattenForPrint(box);
+}
+/* Orden de lectura del PDF (ATS, copiar y pegar): Chrome guarda el texto en el orden en que pinta,
+   y pinta los elementos "posicionados" (position:relative/absolute) después que el resto.
+   Como cada ítem del CV es relative (por los botones de edición) y los títulos no, en el PDF
+   quedaban todos los títulos de sección primero y los contenidos después.
+   En la copia que se imprime: se quitan los controles ocultos que flotan (botones, guías, reglas)
+   y los ítems relative sin desplazamiento pasan a static. No cambia nada de lo que se ve. */
+function flattenForPrint(box){
+const flota=p=>p==='absolute'||p==='fixed';
+box.querySelectorAll('.print-sheet>*').forEach(root=>{
+root.querySelectorAll('*').forEach(e=>{const cs=getComputedStyle(e);if(flota(cs.position)&&(cs.visibility==='hidden'||cs.display==='none'))e.remove();});
+root.querySelectorAll('*').forEach(e=>{
+const cs=getComputedStyle(e);
+if(cs.position!=='relative'&&cs.position!=='sticky')return;
+if(cs.zIndex!=='auto')return;
+if(['top','right','bottom','left'].some(k=>cs[k]!=='auto'&&parseFloat(cs[k])!==0))return;
+if([...e.querySelectorAll('*')].some(d=>flota(getComputedStyle(d).position)))return;
+e.style.setProperty('position','static','important');
+});
+});
 }
 window.addEventListener('beforeprint',buildPrint);
 window.addEventListener('afterprint',()=>{const b=document.getElementById('print-pages');if(b)b.remove();});
