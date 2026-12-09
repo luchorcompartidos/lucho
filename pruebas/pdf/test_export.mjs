@@ -1,0 +1,17 @@
+import { open, opts } from './harness.mjs';
+const layout = process.argv[2] || '2-col', tag = process.argv[3] || layout, font = process.argv[4];
+if (process.env.NOTTF) opts.noTtf = true; if (process.env.NOFONTS) opts.noFonts = true;
+const { browser, page } = await open();
+await page.evaluate(([l, f]) => { if (f) setFontFamily(f); setLayout(l); }, [layout, font]);
+await page.waitForTimeout(1200);
+const dl = page.waitForEvent('download', { timeout: 120000 });
+await page.evaluate(() => saveCVAs('pdf'));
+const d = await dl; await d.saveAs(`out/${tag}-direct.pdf`);
+console.log('download name:', d.suggestedFilename());
+await page.evaluate(() => { window.dispatchEvent(new Event('beforeprint')); });
+console.log('title during print:', await page.title());
+await page.emulateMedia({ media: 'print' });
+await page.pdf({ path: `out/${tag}-native.pdf`, format: 'A4', printBackground: true, preferCSSPageSize: true });
+await page.evaluate(() => { window.dispatchEvent(new Event('afterprint')); });
+console.log('title after:', await page.title());
+await browser.close();

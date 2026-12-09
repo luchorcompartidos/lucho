@@ -1,0 +1,18 @@
+# Pruebas de PDF (Guardar CV → PDF, Imprimir/PDF e Importar PDF)
+
+Entorno sin internet: `harness.mjs` sirve `CVAPP.html` y todas las librerías y fuentes desde archivos locales
+(Playwright + `/usr/bin/google-chrome`, módulos de `/opt/npm-tools/node_modules`).
+
+Preparar (una vez por sesión), desde esta carpeta:
+1. `python3 mkfonts.py` → arma `fonts/` (Inter y Roboto en TTF y WOFF, subconjunto latin, como los de Fontsource) y la foto de prueba.
+2. `node tw.mjs ../../CVAPP.html tw.css` → CSS de Tailwind compilado con las clases del HTML.
+3. `mkdir -p out`
+
+Probar:
+- `node test_export.mjs 2-col` (o `ats`, `1-col`; 3.er argumento opcional: fuente, ej. `"'Roboto', sans-serif"`):
+  genera `out/<diseño>-direct.pdf` (Guardar CV → PDF) y `out/<diseño>-native.pdf` (Imprimir/PDF de Chrome).
+  `NOTTF=1` prueba la descarga WOFF; `NOFONTS=1`, el respaldo con Helvetica.
+  Comparar: `pdffonts`, `pdfinfo` (título), `pdftotext -raw` (orden del texto) y `pdftoppm` + diferencia de imágenes.
+- `node test_import.mjs out/2-col-direct.pdf full` (o `text`): importa el PDF y compara campo por campo con el CV de ejemplo.
+- `node mkforeign.mjs` → `out/foreign.pdf`, un CV con otra estructura para probar la lectura genérica.
+- `python3 esc.py archivo.js`: pasa a `\uXXXX` los caracteres invisibles (la herramienta de escritura los convierte en caracteres reales).

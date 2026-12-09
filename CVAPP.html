@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.23.0">
+<meta name="app-version" content="v0.23.1">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -315,6 +315,15 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 <button onclick="saveCVAs('pdf')" class="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 text-left"><i class="fa-solid fa-file-pdf text-rose-400 w-4 text-center"></i><span>PDF (.pdf)</span></button>
 <button onclick="saveCVAs('docx')" class="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 text-left"><i class="fa-solid fa-file-word text-blue-400 w-4 text-center"></i><span>Word (.docx)</span></button>
 </div>
+</div>
+<div id="imp-menu" class="relative no-print">
+<button id="btn-imp-pdf" onclick="toggleImpMenu(event)" title="Cargar un CV desde un archivo PDF para seguir editándolo" class="flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition disabled:opacity-60 disabled:cursor-wait"><i class="fa-solid fa-file-import text-rose-400"></i><span class="lbl">Importar PDF</span><i class="fa-solid fa-chevron-down text-[9px]"></i></button>
+<div id="imp-menu-list" class="hidden absolute left-0 top-full mt-1 w-72 bg-slate-900 border border-slate-700 rounded-lg shadow-2xl overflow-hidden z-40">
+<button onclick="startPdfImport('full')" class="w-full flex items-start gap-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 text-left"><i class="fa-solid fa-wand-magic-sparkles text-amber-400 w-4 text-center mt-0.5"></i><span><span class="font-semibold">Importación «Completa»</span><span class="block text-[11px] text-slate-400 leading-snug">Texto y formato: diseño, fuente, tamaño, colores, orden de secciones y foto.</span></span></button>
+<button onclick="startPdfImport('text')" class="w-full flex items-start gap-2 px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 text-left border-t border-slate-800"><i class="fa-solid fa-font text-blue-400 w-4 text-center mt-0.5"></i><span><span class="font-semibold">Importación «Sólo Texto»</span><span class="block text-[11px] text-slate-400 leading-snug">Solo el contenido; se mantiene tu formato actual.</span></span></button>
+<p class="px-3 py-2 text-[10.5px] leading-snug text-slate-500 border-t border-slate-800">Los PDF guardados con «Guardar CV → PDF» se recuperan exactos. Los demás se leen de forma aproximada (revisá el resultado). Los PDF escaneados no tienen texto para leer.</p>
+</div>
+<input type="file" id="import-pdf-file" accept=".pdf,application/pdf" class="hidden" onchange="importPDF(event)">
 </div>
 </div>
 <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-xl p-1.5">
@@ -1918,7 +1927,10 @@ e.style.setProperty('position','static','important');
 });
 }
 window.addEventListener('beforeprint',buildPrint);
-window.addEventListener('afterprint',()=>{const b=document.getElementById('print-pages');if(b)b.remove();});
+/* Título del PDF de «Imprimir / PDF» = nombre del archivo sugerido (Acrobat muestra este título, no «Diseñador y Editor…») */
+let _docTitlePrev=null;
+window.addEventListener('beforeprint',()=>{if(_docTitlePrev===null)_docTitlePrev=document.title;document.title=cvFileName('pdf').replace(/\.pdf$/i,'');});
+window.addEventListener('afterprint',()=>{const b=document.getElementById('print-pages');if(b)b.remove();if(_docTitlePrev!==null){document.title=_docTitlePrev;_docTitlePrev=null;}});
 
 /* ===== Una sola línea para E-Mail / LinkedIn / CUIL en la columna izquierda ===== */
 const FIT_TYPES=['email','linkedin','cuil'];
@@ -2228,20 +2240,54 @@ function pageCount(){
 const paper=document.getElementById('cv-paper');
 return paper.classList.contains('paged')?(parseInt(paper.style.getPropertyValue('--cv-pages'))||1):1;
 }
-/* --- PDF con texto real (seleccionable y copiable): fondo/íconos como imagen + texto vectorial encima --- */
-function cvxParseColor(s){const m=String(s).match(/[\d.]+/g)||[0,0,0];return {r:(+m[0]||0)/255,g:(+m[1]||0)/255,b:(+m[2]||0)/255,a:m.length>3?+m[3]:1};}
+/* --- PDF con texto real (seleccionable y copiable): fondo/íconos como imagen + texto vectorial encima ---
+   Desde la v0.23.1 el texto se escribe con la MISMA fuente del CV (Inter, Roboto, Montserrat, Open Sans o Lato,
+   en el mismo grosor), incrustada en el PDF: así se ve igual que con «Imprimir / PDF». Si las fuentes no se
+   pueden descargar, se usa Helvetica como antes. El texto va en el orden de lectura (títulos seguidos de su contenido). */
+/* Color CSS (rgb, oklch, etc.) -> RGB 0..1: lo resuelve el propio navegador pintando 1 píxel */
+const _cvxCol={};let _cvxCtx=null;
+function cvxParseColor(s){
+s=String(s);if(_cvxCol[s])return _cvxCol[s];
+const m=s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,\/]\s*([\d.]+%?))?\s*\)$/);
+let r;
+if(m){const a=m[4]==null?1:(m[4].endsWith('%')?parseFloat(m[4])/100:+m[4]);r={r:+m[1]/255,g:+m[2]/255,b:+m[3]/255,a:a};}
+else{
+try{
+if(!_cvxCtx){const c=document.createElement('canvas');c.width=c.height=1;_cvxCtx=c.getContext('2d',{willReadFrequently:true});}
+_cvxCtx.clearRect(0,0,1,1);_cvxCtx.fillStyle='#000';_cvxCtx.fillStyle=s;_cvxCtx.fillRect(0,0,1,1);
+const d=_cvxCtx.getImageData(0,0,1,1).data;
+r=d[3]?{r:d[0]/255,g:d[1]/255,b:d[2]/255,a:d[3]/255}:{r:0,g:0,b:0,a:0};
+}catch(e){r={r:0,g:0,b:0,a:1};}
+}
+return _cvxCol[s]=r;
+}
+/* Orden visual (el mismo con el que pinta el navegador): orden del documento respetando la propiedad CSS «order» */
+function cvxOrderKey(node,root,cache){
+const key=[];let n=node;
+while(n&&n!==root&&n.parentNode){
+const p=n.parentNode;
+let idx=cache.get(p);
+if(!idx){idx=new Map();[...p.childNodes].map((c,i)=>({c:c,i:i,o:c.nodeType===1?(parseInt(getComputedStyle(c).order,10)||0):0})).sort((a,b)=>a.o-b.o||a.i-b.i).forEach((x,j)=>idx.set(x.c,j));cache.set(p,idx);}
+key.unshift(idx.get(n)||0);
+n=p;
+}
+return key;
+}
+function cvxCmpKey(a,b){const n=Math.min(a.length,b.length);for(let i=0;i<n;i++){if(a[i]!==b[i])return a[i]-b[i];}return a.length-b.length;}
 function cvxCollectRuns(sheet){
 const sr=sheet.getBoundingClientRect(),runs=[];
 const tw=document.createTreeWalker(sheet,NodeFilter.SHOW_TEXT);
-const rg=document.createRange();
-let node;
+const rg=document.createRange(),cache=new Map();
+let node,seq=0;
 while((node=tw.nextNode())){
 const raw=node.nodeValue;
 if(!raw||!raw.trim())continue;
 const el=node.parentElement;if(!el)continue;
 const cs=getComputedStyle(el);
 if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0)continue;
-const st={fs:parseFloat(cs.fontSize),bold:parseInt(cs.fontWeight,10)>=600,italic:/italic|oblique/.test(cs.fontStyle),upper:cs.textTransform==='uppercase',col:cvxParseColor(cs.color)};
+const fam=String(cs.fontFamily.split(',')[0]||'').replace(/['"]/g,'').trim();
+const wt=parseInt(cs.fontWeight,10)||400;
+const st={fs:parseFloat(cs.fontSize),fam:fam,wt:wt,bold:wt>=600,italic:/italic|oblique/.test(cs.fontStyle),upper:cs.textTransform==='uppercase',col:cvxParseColor(cs.color),key:cvxOrderKey(node,sheet,cache),seq:seq++};
 const frags=[],re=/\S+/g;let m;
 while((m=re.exec(raw))){
 rg.setStart(node,m.index);rg.setEnd(node,m.index+m[0].length);
@@ -2255,14 +2301,18 @@ if(r1&&r1.width>0)frags.push({t:m[0][i],r:r1,sp:i===0});
 }
 }
 }
-let line=null;
-const flush=()=>{if(line){runs.push(Object.assign({},st,line));line=null;}};
+let line=null,ln=0;
+const flush=()=>{if(line){runs.push(Object.assign({},st,line,{ln:ln++}));line=null;}};
 frags.forEach(f=>{
-if(line&&Math.abs(f.r.top-line.top)<st.fs*0.5){line.text+=(f.sp?' ':'')+f.t;line.x0=Math.min(line.x0,f.r.left);line.x1=Math.max(line.x1,f.r.right);}
-else{flush();line={text:f.t,x0:f.r.left,x1:f.r.right,top:f.r.top,h:f.r.height};}
+if(line&&Math.abs(f.r.top-line.top)<st.fs*0.5){
+if(f.sp||!line.words.length)line.words.push({t:f.t,x0:f.r.left,x1:f.r.right});
+else{const w=line.words[line.words.length-1];w.t+=f.t;w.x1=Math.max(w.x1,f.r.right);}
+line.text+=(f.sp?' ':'')+f.t;line.x0=Math.min(line.x0,f.r.left);line.x1=Math.max(line.x1,f.r.right);}
+else{flush();line={text:f.t,x0:f.r.left,x1:f.r.right,top:f.r.top,h:f.r.height,words:[{t:f.t,x0:f.r.left,x1:f.r.right}]};}
 });
 flush();
 }
+runs.sort((a,b)=>cvxCmpKey(a.key,b.key)||a.seq-b.seq||a.ln-b.ln);
 return {runs:runs,sr:sr};
 }
 function cvxFreezeAndHide(sheet){
@@ -2280,13 +2330,11 @@ document.head.appendChild(st);
 }
 sheet.classList.add('cvx-notext');
 }
-const CVX_BAD=/[^\u0020-\u007E\u00A0-\u00FF\u2022\u2013\u2014\u2018\u2019\u201C\u201D\u2026\u20AC]/g;
-function cvxClean(s){return s.replace(/[\u25AA\u25AB]/g,'-').replace(/\u2192/g,'->').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/\u00A0/g,' ').replace(CVX_BAD,'?');}
-function cvxDrawRuns(page,fonts,runs,sr){
+const CVX_BAD=/[^ -~\u00A0-ÿ•–—‘’“”…€]/g;
+function cvxClean(s){return s.replace(/[▪▫]/g,'-').replace(/→/g,'->').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\u00A0/g,' ').replace(CVX_BAD,'?');}
+/* Respaldo con Helvetica (si no se pudieron descargar las fuentes del CV) */
+function cvxDrawRunHelv(page,fonts,r,sr){
 const S=595.28/sr.width,H=841.89;
-runs.forEach(r=>{
-const cy=r.top+r.h/2-sr.top,cx=(r.x0+r.x1)/2-sr.left;
-if(cy<0||cy>sr.height||cx<0||cx>sr.width)return;
 const text=cvxClean(r.upper?r.text.toUpperCase():r.text);
 if(!text.trim())return;
 const f=fonts[r.bold&&r.italic?'bi':r.bold?'b':r.italic?'i':'r'];
@@ -2299,11 +2347,227 @@ const base=r.top+r.h*0.8-sr.top;
 page.pushOperators(PDFLib.setCharacterSpacing(tc));
 page.drawText(text,{x:(r.x0-sr.left)*S,y:H-base*S,size:size,font:f,color:PDFLib.rgb(r.col.r,r.col.g,r.col.b),opacity:r.col.a<1?r.col.a:undefined});
 page.pushOperators(PDFLib.setCharacterSpacing(0));
+}
+
+/* ===== Fuentes del CV: se descargan los mismos archivos de Google Fonts (vía Fontsource) y se incrustan ===== */
+const CVX_FONTS={Inter:{id:'inter',w:[300,400,500,600,700]},Roboto:{id:'roboto',w:[300,400,500,700]},Montserrat:{id:'montserrat',w:[400,500,600,700]},'Open Sans':{id:'open-sans',w:[300,400,600,700]},Lato:{id:'lato',w:[300,400,700]}};
+/* Mismo criterio que usa el navegador (CSS) para elegir el grosor disponible más cercano */
+function cvxPickWeight(list,want){
+if(list.includes(want))return want;
+const asc=list.slice().sort((a,b)=>a-b),below=asc.filter(w=>w<want).reverse(),above=asc.filter(w=>w>want);
+if(want>=400&&want<=500){const mid=above.filter(w=>w<=500),rest=above.filter(w=>w>500);return mid.length?mid[0]:(below.length?below[0]:rest[0]);}
+return want<400?(below.length?below[0]:above[0]):(above.length?above[0]:below[0]);
+}
+const cvxFontUrls=(id,w)=>[
+'https://cdn.jsdelivr.net/fontsource/fonts/'+id+'@latest/latin-'+w+'-normal.ttf',
+'https://cdn.jsdelivr.net/npm/@fontsource/'+id+'@5/files/'+id+'-latin-'+w+'-normal.woff',
+'https://unpkg.com/@fontsource/'+id+'@5/files/'+id+'-latin-'+w+'-normal.woff'
+];
+async function cvxFetchBytes(url,ms){
+const ac=window.AbortController?new AbortController():null;
+const tm=setTimeout(()=>{if(ac)ac.abort();},ms||15000);
+try{const r=await fetch(url,ac?{signal:ac.signal}:{});if(!r.ok)throw new Error('HTTP '+r.status);return new Uint8Array(await r.arrayBuffer());}
+finally{clearTimeout(tm);}
+}
+async function cvxInflate(u8){
+const s=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate'));
+return new Uint8Array(await new Response(s).arrayBuffer());
+}
+/* WOFF (1) -> TrueType: cada tabla viene comprimida con zlib */
+async function cvxWoffToSfnt(b){
+const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+const flavor=dv.getUint32(4),n=dv.getUint16(12),tabs=[],datas=[];
+for(let i=0;i<n;i++){const o=44+i*20;tabs.push({tag:dv.getUint32(o),off:dv.getUint32(o+4),comp:dv.getUint32(o+8),orig:dv.getUint32(o+12),ck:dv.getUint32(o+16)});}
+let size=12+16*n;
+for(const t of tabs){let d=b.subarray(t.off,t.off+t.comp);if(t.comp<t.orig)d=await cvxInflate(d);datas.push(d);size+=(d.length+3)&~3;}
+const out=new Uint8Array(size),ov=new DataView(out.buffer);
+const es=Math.floor(Math.log2(n)),sr=Math.pow(2,es)*16;
+ov.setUint32(0,flavor);ov.setUint16(4,n);ov.setUint16(6,sr);ov.setUint16(8,es);ov.setUint16(10,n*16-sr);
+let off=12+16*n;
+tabs.forEach((t,i)=>{const o=12+i*16;ov.setUint32(o,t.tag);ov.setUint32(o+4,t.ck);ov.setUint32(o+8,off);ov.setUint32(o+12,datas[i].length);out.set(datas[i],off);off+=(datas[i].length+3)&~3;});
+return out;
+}
+/* Lector mínimo de TrueType: métricas, anchos y tabla de caracteres */
+function cvxParseTTF(b){
+const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+const ver=dv.getUint32(0);
+if(ver!==0x00010000&&ver!==0x74727565)throw new Error('La fuente no es TrueType');
+const n=dv.getUint16(4),T={};
+for(let i=0;i<n;i++){const o=12+i*16;T[String.fromCharCode(b[o],b[o+1],b[o+2],b[o+3])]=dv.getUint32(o+8);}
+if(T.head==null||T.hhea==null||T.hmtx==null||T.cmap==null||T.glyf==null)throw new Error('Fuente incompleta');
+const upm=dv.getUint16(T.head+18);
+const bbox=[dv.getInt16(T.head+36),dv.getInt16(T.head+38),dv.getInt16(T.head+40),dv.getInt16(T.head+42)];
+const asc=dv.getInt16(T.hhea+4),desc=dv.getInt16(T.hhea+6),nhm=dv.getUint16(T.hhea+34);
+const adv=g=>dv.getUint16(T.hmtx+4*Math.min(g,nhm-1));
+const cm=T.cmap,nt=dv.getUint16(cm+2);let sub=null,best=-1;
+for(let i=0;i<nt;i++){
+const p=dv.getUint16(cm+4+i*8),e=dv.getUint16(cm+6+i*8),o=cm+dv.getUint32(cm+8+i*8),f=dv.getUint16(o);
+const sc=(p===3&&e===10&&f===12)?4:(p===0&&f===12)?3:(p===3&&e===1&&f===4)?2:(p===0&&f===4)?1:-1;
+if(sc>best){best=sc;sub={o:o,f:f};}
+}
+if(!sub)throw new Error('Fuente sin tabla de caracteres');
+const glyph=cp=>{
+const o=sub.o;
+if(sub.f===4){
+if(cp>0xFFFF)return 0;
+const sx2=dv.getUint16(o+6),ends=o+14,starts=ends+sx2+2,deltas=starts+sx2,ros=deltas+sx2;
+for(let i=0;i<sx2;i+=2){
+if(cp>dv.getUint16(ends+i))continue;
+const s=dv.getUint16(starts+i);if(cp<s)return 0;
+const d=dv.getUint16(deltas+i),ro=dv.getUint16(ros+i);
+if(!ro)return (cp+d)&0xFFFF;
+const g=dv.getUint16(ros+i+ro+2*(cp-s));return g?(g+d)&0xFFFF:0;
+}
+return 0;
+}
+const ng=dv.getUint32(o+12);
+for(let i=0;i<ng;i++){const p=o+16+i*12,s=dv.getUint32(p),e=dv.getUint32(p+4);if(cp>=s&&cp<=e)return dv.getUint32(p+8)+cp-s;}
+return 0;
+};
+let cap=Math.round(asc*0.7);
+if(T['OS/2']!=null&&dv.getUint16(T['OS/2'])>=2)cap=dv.getInt16(T['OS/2']+88);
+const ital=T.post!=null?dv.getInt32(T.post+4)/65536:0;
+return {upm:upm,bbox:bbox,asc:asc,desc:desc,cap:cap,ital:ital,glyph:glyph,adv:adv};
+}
+/* Codificación WinAnsi (la estándar de los PDF): cubre todo el español */
+const CVX_WIN={0x20AC:128,0x201A:130,0x0192:131,0x201E:132,0x2026:133,0x2020:134,0x2021:135,0x02C6:136,0x2030:137,0x0160:138,0x2039:139,0x0152:140,0x017D:142,0x2018:145,0x2019:146,0x201C:147,0x201D:148,0x2022:149,0x2013:150,0x2014:151,0x02DC:152,0x2122:153,0x0161:154,0x203A:155,0x0153:156,0x017E:158,0x0178:159};
+const CVX_CODE2U=(()=>{const m={};for(let c=32;c<256;c++){if(c<127||c>=160)m[c]=c;}Object.keys(CVX_WIN).forEach(u=>{m[CVX_WIN[u]]=+u;});return m;})();
+function cvxEmbedFace(doc,bytes,ttf,name){
+const ctx=doc.context,k=v=>Math.round(v*1000/ttf.upm),widths=[],has={};
+for(let c=32;c<=255;c++){const cp=CVX_CODE2U[c];const g=cp?ttf.glyph(cp):0;has[c]=!!g||c===32;widths.push(g||c===32?k(ttf.adv(g)):0);}
+const file=ctx.register(ctx.flateStream(bytes,{Length1:bytes.length}));
+const desc=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:name,Flags:32,FontBBox:ttf.bbox.map(k),ItalicAngle:ttf.ital,Ascent:k(ttf.asc),Descent:k(ttf.desc),CapHeight:k(ttf.cap),StemV:80,FontFile2:file}));
+const ref=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:name,FirstChar:32,LastChar:255,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:desc}));
+return {ref:ref,widths:widths,has:has,keys:new Map()};
+}
+function cvxEncode(face,s){
+s=s.replace(/\u00A0/g,' ').replace(/[▪▫●]/g,'•').replace(/→/g,'->').replace(/[\u200B-\u200D\uFEFF]/g,'');
+const out=[];
+for(const ch of s){
+const cp=ch.codePointAt(0);
+let c=cp<127&&cp>=32?cp:(cp>=160&&cp<=255?cp:CVX_WIN[cp]);
+if(c==null||!face.has[c]){
+const alt=({0x2018:"'",0x2019:"'",0x201C:'"',0x201D:'"',0x2013:'-',0x2014:'-',0x2022:'-',0x2026:'...'})[cp];
+if(alt){for(const a of alt)out.push(a.charCodeAt(0));continue;}
+c=63;
+}
+out.push(c);
+}
+return out;
+}
+const cvxWidth=(face,codes,size)=>codes.reduce((s,c)=>s+(face.widths[c-32]||0),0)*size/1000;
+const cvxHex=codes=>codes.map(c=>(c<16?'0':'')+c.toString(16)).join('');
+/* Posición de la línea base de cada fuente (se mide en la página, igual que la dibuja el navegador) */
+const _cvxBase={};
+function cvxBaseRatio(fam,wt,it){
+const k=fam+'|'+wt+'|'+(it?1:0);
+if(_cvxBase[k]!=null)return _cvxBase[k];
+const s=document.createElement('span');
+s.style.cssText="position:absolute;left:-9999px;top:0;font-family:'"+fam+"';font-weight:"+wt+';font-style:'+(it?'italic':'normal')+';font-size:100px;line-height:normal;white-space:nowrap';
+s.appendChild(document.createTextNode('Hg'));
+const mk=document.createElement('span');mk.style.cssText='display:inline-block;width:1px;height:0;vertical-align:baseline';s.appendChild(mk);
+document.body.appendChild(s);
+const rg=document.createRange();rg.selectNodeContents(s.firstChild);
+const tr=rg.getBoundingClientRect(),mr=mk.getBoundingClientRect();
+s.remove();
+return _cvxBase[k]=(tr.height>0?(mr.top-tr.top)/tr.height:0.8);
+}
+async function cvxLoadFaces(doc,runs){
+const need=new Map(),faces={};
+runs.forEach(r=>{const F=CVX_FONTS[r.fam];if(!F)return;const w=cvxPickWeight(F.w,r.wt);need.set(r.fam+'|'+w,{fam:r.fam,id:F.id,w:w});});
+let n=0;
+for(const [key,f] of need){
+let face=null;
+for(const u of cvxFontUrls(f.id,f.w)){
+try{
+let b=await cvxFetchBytes(u);
+if(b[0]===0x77&&b[1]===0x4F&&b[2]===0x46&&b[3]===0x46)b=await cvxWoffToSfnt(b);
+const ttf=cvxParseTTF(b);
+face=cvxEmbedFace(doc,b,ttf,f.fam.replace(/\s+/g,'')+'-W'+f.w+'-'+(++n));
+break;
+}catch(e){console.warn('Fuente '+key+': '+u,e);}
+}
+faces[key]=face;
+}
+return faces;
+}
+function cvxFaceFor(faces,r){const F=CVX_FONTS[r.fam];return F?faces[r.fam+'|'+cvxPickWeight(F.w,r.wt)]||null:null;}
+function cvxShow(page,face,size,codes,x,y,tc,col,skew){
+let name=face.keys.get(page);
+if(!name){name=page.node.newFontDictionary('CvF',face.ref);face.keys.set(page,name);}
+const mix=v=>col.a<1?v*col.a+(1-col.a):v;
+page.pushOperators(
+PDFLib.pushGraphicsState(),PDFLib.beginText(),
+PDFLib.setFontAndSize(name,size),
+PDFLib.setFillingRgbColor(mix(col.r),mix(col.g),mix(col.b)),
+PDFLib.setCharacterSpacing(tc),
+PDFLib.setTextMatrix(1,0,skew,1,x,y),
+PDFLib.showText(PDFLib.PDFHexString.of(cvxHex(codes))),
+PDFLib.endText(),PDFLib.popGraphicsState()
+);
+}
+function cvxDrawRunFace(page,face,r,sr){
+const S=595.28/sr.width,H=841.89;
+const size=r.fs*S;
+const by=H-(r.top+r.h*cvxBaseRatio(r.fam,r.wt,r.italic)-sr.top)*S;
+const skew=r.italic?0.2:0;
+const up=t=>r.upper?t.toUpperCase():t;
+const codes=cvxEncode(face,up(r.text));
+if(!codes.length)return;
+const W=(r.x1-r.x0)*S,w=cvxWidth(face,codes,size),n=codes.length;
+let tc=n>1?(W-w)/(n-1):0;
+/* Línea normal: se escribe entera (mejor para copiar y para los ATS), siempre que cada palabra caiga en su lugar.
+   Línea justificada (espacios más anchos): palabra por palabra, cada una en su posición exacta */
+const clamp=v=>Math.max(-size*0.08,Math.min(size*0.3,v));
+let whole=r.words.length<2;
+if(!whole){
+tc=clamp(tc);whole=true;let pos=0,cnt=0;
+for(let i=0;i<r.words.length&&whole;i++){
+const wc=cvxEncode(face,up(r.words[i].t));
+if(Math.abs((r.x0-sr.left)*S+pos+tc*cnt-(r.words[i].x0-sr.left)*S)>size*0.04)whole=false;
+const sp=i<r.words.length-1?cvxEncode(face,' '):[];
+pos+=cvxWidth(face,wc.concat(sp),size);cnt+=wc.length+sp.length;
+}
+}else tc=clamp(tc);
+if(whole){
+cvxShow(page,face,size,codes,(r.x0-sr.left)*S,by,tc,r.col,skew);
+return;
+}
+r.words.forEach((wd,i)=>{
+const wc=cvxEncode(face,up(wd.t));if(!wc.length)return;
+const ww=(wd.x1-wd.x0)*S,nw=cvxWidth(face,wc,size);
+let t2=wc.length>1?(ww-nw)/(wc.length-1):0;t2=Math.max(-size*0.08,Math.min(size*0.3,t2));
+const codes2=i<r.words.length-1?wc.concat([32]):wc;
+cvxShow(page,face,size,codes2,(wd.x0-sr.left)*S,by,t2,r.col,skew);
 });
 }
+/* Datos del CV guardados dentro del PDF (solo lo que se ve en la hoja), para que «Importar PDF» lo recupere completo */
+function cvxReimportData(visibleText){
+const norm=s=>txtDecode(String(s==null?'':s).replace(/<[^>]*>/g,' ')).replace(/\s+/g,'').toLowerCase();
+const all=norm(visibleText);
+const seen=s=>{const v=norm(s);return !!v&&all.includes(v);};
+const content=JSON.parse(snap(CV_KEYS));delete content.sectionSpacing;delete content.expSpacing;
+content.contactItems=(content.contactItems||[]).filter(it=>seen(it.value));
+if(!seen(content.profileSummary))content.profileSummary='';
+content.experience=(content.experience||[]).filter(e=>seen(e.role)||seen(e.company));
+content.education=(content.education||[]).filter(e=>seen(e.degree)||seen(e.institution));
+content.courses=(content.courses||[]).filter(c=>seen(c.title));
+content.references=(content.references||[]).filter(r=>seen(r.name));
+content.skillsHard=(content.skillsHard||[]).filter(seen);
+content.skillsSoft=(content.skillsSoft||[]).filter(seen);
+content.languages=(content.languages||[]).filter(l=>seen(l.name));
+const config={};ED_KEYS.forEach(k=>{if(k!=='showGuides')config[k]=JSON.parse(JSON.stringify(cvState[k]));});
+let photo=null;
+const imgShown=!!document.querySelector('#cv-paper img');
+if(imgShown&&typeof cvState.photoUrl==='string'&&cvState.photoUrl.length<1500000)photo=cvState.photoUrl;
+if(!imgShown)config.showPhoto=false;
+return {app:'editor-cv-argentina',type:'cvapp-pdf',version:1,content:content,config:config,photo:photo};
+}
+function cvxB64(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s);}
 async function exportPDF(){
 await Promise.all([loadLib('h2i'),loadLib('pdflib')]);
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+if(document.fonts&&document.fonts.ready){try{await document.fonts.ready;}catch(e){}}
 paginate();
 const paper=document.getElementById('cv-paper'),n=pageCount();
 const host=document.createElement('div');
@@ -2311,10 +2575,15 @@ host.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;pointer-event
 document.body.appendChild(host);
 try{
 const doc=await PDFLib.PDFDocument.create();
-doc.setTitle('CV - '+(cvState.fullName||''));
-doc.setAuthor(String(cvState.fullName||''));
+const fname=cvFileName('pdf');
+/* Título del documento = nombre del archivo (Acrobat y los navegadores muestran este título) */
+doc.setTitle(fname.replace(/\.pdf$/i,''));
+doc.setAuthor(txtDecode(cvState.fullName||''));
+doc.setCreator('CVAPP - Editor CV Argentina');
+doc.setProducer('CVAPP');
+doc.setLanguage('es-AR');
 const SF=PDFLib.StandardFonts;
-const fonts={r:await doc.embedFont(SF.Helvetica),b:await doc.embedFont(SF.HelveticaBold),i:await doc.embedFont(SF.HelveticaOblique),bi:await doc.embedFont(SF.HelveticaBoldOblique)};
+let helv=null,faces=null,allText='';
 for(let k=0;k<n;k++){
 const sheet=document.createElement('div');
 sheet.style.cssText='position:relative;width:210mm;height:297mm;overflow:hidden;background:#fff';
@@ -2326,20 +2595,32 @@ ghostNoPrint(c);
 c.style.cssText='position:absolute;left:0;top:'+(-k*297)+'mm;width:210mm;height:'+(n*297)+'mm;margin:0;box-shadow:none;transition:none;zoom:1;';
 sheet.appendChild(c);host.appendChild(sheet);
 const info=cvxCollectRuns(sheet);
+const sh=info.sr.height;
+info.runs=info.runs.filter(r=>{const cy=r.top+r.h/2-info.sr.top,cx=(r.x0+r.x1)/2-info.sr.left;return cy>=0&&cy<=sh&&cx>=0&&cx<=info.sr.width;});
+allText+=' '+info.runs.map(r=>r.text).join(' ');
+if(!faces)faces=await cvxLoadFaces(doc,info.runs);
+else{const more=info.runs.filter(r=>CVX_FONTS[r.fam]&&!(r.fam+'|'+cvxPickWeight(CVX_FONTS[r.fam].w,r.wt) in faces));if(more.length)Object.assign(faces,await cvxLoadFaces(doc,more));}
 cvxFreezeAndHide(sheet);
-const opts={pixelRatio:2,backgroundColor:'#ffffff',imagePlaceholder:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'};
+/* Fondo, líneas, íconos y foto: imagen PNG (sin pérdida) a 3x; el texto va encima como texto real */
+const opts={pixelRatio:3,backgroundColor:'#ffffff',imagePlaceholder:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'};
 let canvas;
 try{canvas=await htmlToImage.toCanvas(sheet,opts);}
 catch(e1){canvas=await htmlToImage.toCanvas(sheet,Object.assign({skipFonts:true},opts));}
-const jpg=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
-const img=await doc.embedJpg(Uint8Array.from(atob(jpg),ch=>ch.charCodeAt(0)));
+const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+const img=await doc.embedPng(new Uint8Array(await blob.arrayBuffer()));
 const page=doc.addPage([595.28,841.89]);
 page.drawImage(img,{x:0,y:0,width:595.28,height:841.89});
-cvxDrawRuns(page,fonts,info.runs,info.sr);
+for(const r of info.runs){
+const face=cvxFaceFor(faces,r);
+if(face){cvxDrawRunFace(page,face,r,info.sr);continue;}
+if(!helv)helv={r:await doc.embedFont(SF.Helvetica),b:await doc.embedFont(SF.HelveticaBold),i:await doc.embedFont(SF.HelveticaOblique),bi:await doc.embedFont(SF.HelveticaBoldOblique)};
+cvxDrawRunHelv(page,helv,r,info.sr);
+}
 host.removeChild(sheet);
 }
+try{doc.getInfoDict().set(PDFLib.PDFName.of('CVAPPData'),PDFLib.PDFString.of(cvxB64(JSON.stringify(cvxReimportData(allText)))));}catch(e){console.warn(e);}
 const bytes=await doc.save();
-downloadBlob(new Blob([bytes],{type:'application/pdf'}),cvFileName('pdf'));
+downloadBlob(new Blob([bytes],{type:'application/pdf'}),fname);
 }finally{host.remove();}
 }
 
@@ -2463,6 +2744,562 @@ sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:680,bot
 });
 const blob=await D.Packer.toBlob(docu);
 downloadBlob(blob,cvFileName('docx'));
+}
+
+/* ===== Importar PDF: vuelca el contenido (y en modo «Completa» también el formato) en la Vista Previa editable =====
+   1) Si el PDF lo generó «Guardar CV → PDF» (v0.23.1 o posterior), trae guardados los datos exactos del CV: se restauran tal cual.
+   2) Cualquier otro PDF (Imprimir/PDF del navegador, Word, otros sitios): se lee el texto con pdf.js (Mozilla) y se reconoce
+      la estructura por los títulos de sección, las negritas, las fechas y los separadores. Es una lectura aproximada.
+   Los PDF escaneados (solo imagen, sin texto) no se pueden leer. */
+const PDFJS_SRC=[
+['https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/','pdf.min.mjs','pdf.worker.min.mjs'],
+['https://unpkg.com/pdfjs-dist@6.2.108/build/','pdf.min.mjs','pdf.worker.min.mjs'],
+['https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/','pdf.min.mjs','pdf.worker.min.mjs']
+];
+let _pdfjsP=null;
+function loadPdfJs(){
+if(_pdfjsP)return _pdfjsP;
+_pdfjsP=(async()=>{
+for(const s of PDFJS_SRC){
+try{const lib=await import(s[0]+s[1]);if(lib&&lib.getDocument){lib.GlobalWorkerOptions.workerSrc=s[0]+s[2];return lib;}}
+catch(e){console.warn('pdf.js: '+s[0],e);}
+}
+_pdfjsP=null;
+throw new Error('no se pudo cargar el lector de PDF. Verificá tu conexión a internet.');
+})();
+return _pdfjsP;
+}
+let _pdfImpMode='full';
+function toggleImpMenu(ev){if(ev)ev.stopPropagation();document.getElementById('imp-menu-list').classList.toggle('hidden');}
+function closeImpMenu(){const m=document.getElementById('imp-menu-list');if(m)m.classList.add('hidden');}
+document.addEventListener('click',e=>{if(!e.target.closest('#imp-menu'))closeImpMenu();});
+function startPdfImport(mode){closeImpMenu();_pdfImpMode=mode==='text'?'text':'full';document.getElementById('import-pdf-file').click();}
+let _importing=false;
+async function importPDF(e){
+const file=e.target.files[0];
+e.target.value='';
+if(!file||_importing)return;
+if(file.size>25*1024*1024){alert('No se pudo importar: el PDF es demasiado grande (máximo 25 MB).');return;}
+const full=_pdfImpMode==='full';
+const btn=document.getElementById('btn-imp-pdf'),lbl=btn&&btn.querySelector('.lbl');
+_importing=true;if(btn){btn.disabled=true;lbl.textContent='Leyendo PDF…';}
+try{
+const lib=await loadPdfJs();
+const data=new Uint8Array(await file.arrayBuffer());
+const pdf=await lib.getDocument({data:data,isEvalSupported:false}).promise;
+let res=await pdfReadCvappData(pdf);
+if(!res)res=await pdfParseGeneric(lib,pdf,full);
+try{pdf.destroy();}catch(x){}
+applyPdfImport(res,full,file.name);
+}catch(err){
+console.error(err);
+alert('No se pudo importar el PDF: '+(err&&err.name==='PasswordException'?'el PDF está protegido con contraseña.':(err&&err.message?err.message:'el archivo no se pudo leer.')));
+}finally{
+_importing=false;if(btn){btn.disabled=false;lbl.textContent='Importar PDF';}
+}
+}
+/* PDF generado por CVAPP: datos exactos guardados en las propiedades del documento */
+async function pdfReadCvappData(pdf){
+try{
+const md=await pdf.getMetadata();
+const raw=md&&md.info&&md.info.Custom&&md.info.Custom.CVAPPData;
+if(!raw)return null;
+const bin=atob(String(raw).replace(/\s+/g,''));
+const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0))));
+if(!d||d.app!=='editor-cv-argentina'||d.type!=='cvapp-pdf'||!d.content)return null;
+return {exact:true,content:d.content,config:d.config||null,photo:typeof d.photo==='string'?d.photo:null,notes:[]};
+}catch(e){console.warn('CVAPPData',e);return null;}
+}
+function applyPdfImport(res,full,fname){
+const data=normalizeImport({app:'editor-cv-argentina',content:res.content});
+let cfg=null;
+if(full&&res.config){cfg=sanitizeConfig(res.config);}
+const n=(a,s,p)=>a&&a.length?a.length+' '+(a.length===1?s:p):'';
+const found=[data.fullName?'nombre':'',n(data.contactItems,'dato de contacto','datos de contacto'),data.profileSummary?'perfil':'',n(data.experience,'experiencia','experiencias'),n(data.education,'estudio','estudios'),n(data.courses,'curso','cursos'),n(data.skillsHard,'habilidad técnica','habilidades técnicas'),n(data.skillsSoft,'competencia','competencias'),n(data.languages,'idioma','idiomas'),n(data.references,'referencia','referencias')].filter(Boolean);
+if(!found.length)throw new Error('no se encontró texto para importar. Si el PDF es escaneado (una imagen), no tiene texto que se pueda leer.');
+const how=res.exact?'El PDF fue generado por esta app: se recupera exactamente.':'Lectura aproximada: revisá el resultado y corregí lo que haga falta.';
+const what=full?'todo el contenido del CV y su formato (diseño, fuente, tamaño, colores, orden de secciones'+(res.photo?', foto':'')+')':'todo el texto del CV (se mantiene tu formato actual)';
+showConfirm('Se reemplazará '+what+" por lo leído de '"+fname+"'. Se encontró: "+found.join(', ')+'. '+how+(res.notes&&res.notes.length?' '+res.notes.join(' '):'')+' Podés revertirlo con Deshacer. ¿Continuar?',()=>{
+Object.keys(data).forEach(k=>{cvState[k]=data[k];});
+cvState.sectionSpacing={};cvState.expSpacing={};
+if(full){
+if(cfg)Object.assign(cvState,clone(cfg));
+if(res.photo&&/^(data:image\/|https:\/\/)/.test(res.photo)){cvState.photoUrl=res.photo;}
+syncTypoStore();syncEditorUI();
+}
+renderCV();
+if(full){fitPaperToScreen();recordEditor();updateConfigUI();}
+cfgToast(full?'PDF importado (texto y formato).':'PDF importado (solo texto).',false,3500);
+});
+}
+
+/* ---------- Lectura genérica de un PDF ---------- */
+const PDF_SEC=[
+['profile',/^(perfil( profesional| laboral)?|resumen( profesional)?|sobre m[ií]|acerca de m[ií]|objetivo( profesional| laboral)?|extracto|presentaci[oó]n|summary|profile|professional summary|about( me)?)$/],
+['experience',/^(experiencia( laboral| profesional)?|experiencias laborales|antecedentes laborales|historial laboral|trayectoria( laboral| profesional)?|empleos?|(work |professional )?experience|employment( history)?)$/],
+['education',/^(educaci[oó]n( y formaci[oó]n)?|formaci[oó]n( acad[eé]mica)?|estudios( cursados| realizados)?|education|academic background)$/],
+['courses',/^(cursos( y certificaciones| y capacitaciones| realizados)?|certificaciones|capacitaci[oó]n(es)?|formaci[oó]n complementaria|licencias y certificaciones|courses|certifications?|training)$/],
+['skillsSoft',/^(competencias( blandas| personales)?|habilidades blandas|aptitudes( personales)?|soft skills|cualidades)$/],
+['skillsHard',/^(habilidades( t[eé]cnicas)?|conocimientos( t[eé]cnicos| inform[aá]ticos)?|aptitudes t[eé]cnicas|herramientas|tecnolog[ií]as|skills|technical skills|hard skills)$/],
+['languages',/^(idiomas|lenguas|languages)$/],
+['references',/^(referencias( laborales| personales)?|references)$/],
+['contact',/^(contacto|datos (personales|de contacto)|informaci[oó]n (personal|de contacto)|contact)$/]
+];
+const PDF_SEC_KW=[['experience',/experien|trayectoria|laboral/],['education',/educaci|formaci[oó]n acad|estudio/],['courses',/curso|certific|capacitaci/],['languages',/idioma|language/],['references',/referenc/],['skillsSoft',/competenc|blanda|soft/],['skillsHard',/habilidad|conocimiento|skill|herramienta|tecnolog/],['profile',/perfil|resumen|sobre m|objetivo|summary|profile/],['contact',/contacto|datos personales/]];
+const PDF_DEF_TITLES={contact:['Contacto'],skillsHard:['Habilidades Técnicas'],skillsSoft:['Competencias'],languages:['Idiomas'],profile:['Perfil Profesional'],experience:['Experiencia Laboral'],education:['Educación','Educación y Formación'],courses:['Cursos','Cursos y Certificaciones'],references:['Referencias','Referencias Laborales']};
+const PDF_MON='ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|set(?:iembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?|jan(?:uary)?|apr(?:il)?|aug(?:ust)?|dec(?:ember)?|january|february|march|june|july|september|october|november';
+const PDF_D1='(?:(?:'+PDF_MON+')\\.?\\s+(?:de\\s+|del\\s+)?|\\d{1,2}\\s*[\\/.-]\\s*)?(?:19|20)\\d{2}';
+const PDF_PERIOD=new RegExp('('+PDF_D1+')(?:\\s*(?:-|–|—|a|al|hasta|to)\\s*('+PDF_D1+'|actualidad|la actualidad|presente|actual|hoy|la fecha|en curso|current|present))?','i');
+const PDF_BUL=/^\s*[•●▪■◦○‣∙·\-–*➢➤►✓✔]\s*/;
+const pdfClean=s=>String(s||'').replace(/[\uE000-\uF8FF\u200B-\u200D\uFEFF\u2600-\u27BF]|[\uD800-\uDBFF][\uDC00-\uDFFF]/g,'').replace(/\s+/g,' ').trim();
+const pdfNorm=s=>pdfClean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036F]/g,'').replace(/[:.\s]+$/,'').replace(/^[^a-z0-9]+/,'');
+const pdfTxt=s=>String(s==null?'':s);
+const pdfEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function pdfSecKey(text){
+const t=pdfNorm(text);
+if(!t||t.length>45)return null;
+for(const [k,re] of PDF_SEC){if(re.test(t))return k;}
+return null;
+}
+function pdfTitleCase(s){
+s=pdfClean(s).replace(/[:]+$/,'');
+if(s!==s.toUpperCase())return s;
+const small=['y','de','del','la','las','el','los','en','e','o','a'];
+return s.toLowerCase().split(' ').map((w,i)=>i&&small.includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+}
+/* Color del texto: se dibuja la página y se toma el píxel de más contraste dentro del texto */
+function pdfSampleColor(cv,sc,it){
+try{
+const x0=Math.max(0,Math.floor(it.x*sc)),x1=Math.min(cv.width,Math.ceil((it.x+it.w)*sc));
+const y0=Math.max(0,Math.floor((it.y-it.size*0.75)*sc)),y1=Math.min(cv.height,Math.ceil((it.y+it.size*0.1)*sc));
+if(x1-x0<1||y1-y0<1)return null;
+const d=cv.getContext('2d',{willReadFrequently:true}).getImageData(x0,y0,x1-x0,y1-y0).data;
+const freq={};let bg=null,bgN=0;
+for(let i=0;i<d.length;i+=4){const k=(d[i]>>4)+'|'+(d[i+1]>>4)+'|'+(d[i+2]>>4);const v=(freq[k]||0)+1;freq[k]=v;if(v>bgN){bgN=v;bg=[d[i],d[i+1],d[i+2]];}}
+let best=null,bd=0;const W=x1-x0,dist=new Float32Array(d.length/4);
+for(let i=0,j=0;i<d.length;i+=4,j++){const dd=Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]);dist[j]=dd;if(dd>bd){bd=dd;best=[d[i],d[i+1],d[i+2]];}}
+/* grosor del trazo: largo promedio de los tramos de tinta en cada fila (la negrita da tramos más largos) */
+let inkPx=0,runs=0;const thr=bd*0.5;
+if(bd>60){for(let y=0;y<y1-y0;y++){let on=false;for(let x=0;x<W;x++){const v=dist[y*W+x]>thr;if(v){inkPx++;if(!on)runs++;}on=v;}}}
+return {col:bd>60?best:[0,0,0],bg:bg,ink:runs?inkPx/runs/(it.size*sc):null};
+}catch(e){return null;}
+}
+async function pdfExtractPhoto(lib,page){
+try{
+const ol=await page.getOperatorList();
+const O=lib.OPS,ids=[];
+ol.fnArray.forEach((fn,i)=>{if(fn===O.paintImageXObject||fn===O.paintJpegXObject)ids.push(ol.argsArray[i][0]);});
+let best=null;
+for(const id of ids){
+let img=null;
+try{img=await new Promise(res=>{try{page.objs.get(id,res);}catch(e){res(null);}setTimeout(()=>res(null),3000);});}catch(e){}
+if(!img||!img.width||!img.height)continue;
+const r=img.width/img.height;
+if(r<0.6||r>1.6||img.width<60)continue;
+if(!best||img.width*img.height>best.width*best.height)best=img;
+}
+if(!best)return null;
+const S=Math.min(400,Math.min(best.width,best.height));
+const cv=document.createElement('canvas');cv.width=best.width;cv.height=best.height;
+const cx=cv.getContext('2d');
+if(best.bitmap)cx.drawImage(best.bitmap,0,0);
+else if(best.data){
+const id=cx.createImageData(best.width,best.height),src=best.data,dst=id.data,np=best.width*best.height;
+if(src.length>=np*4)dst.set(src.subarray(0,np*4));
+else if(src.length>=np*3){for(let i=0,j=0;i<np;i++,j+=3){dst[i*4]=src[j];dst[i*4+1]=src[j+1];dst[i*4+2]=src[j+2];dst[i*4+3]=255;}}
+else return null;
+cx.putImageData(id,0,0);
+}else return null;
+const out=document.createElement('canvas');out.width=out.height=S;
+const m=Math.min(best.width,best.height);
+out.getContext('2d').drawImage(cv,(best.width-m)/2,(best.height-m)/2,m,m,0,0,S,S);
+return out.toDataURL('image/jpeg',0.9);
+}catch(e){console.warn('foto',e);return null;}
+}
+async function pdfParseGeneric(lib,pdf,full){
+const NP=Math.min(pdf.numPages,6),items=[],famCount={},notes=[];
+let photo=null,pageW=595;
+for(let p=1;p<=NP;p++){
+const page=await pdf.getPage(p);
+const vp=page.getViewport({scale:1});pageW=vp.width;
+const tc=await page.getTextContent();
+try{await page.getOperatorList();}catch(e){}
+const sc=2,cvp=page.getViewport({scale:sc});
+const cv=document.createElement('canvas');cv.width=Math.ceil(cvp.width);cv.height=Math.ceil(cvp.height);
+try{await page.render({canvasContext:cv.getContext('2d'),canvas:cv,viewport:cvp}).promise;}catch(e){console.warn(e);}
+tc.items.forEach(it=>{
+if(!it.str||!pdfClean(it.str))return;
+const t=it.transform,size=Math.hypot(t[2],t[3])||Math.hypot(t[0],t[1]);
+if(size<3)return;
+let f=null;try{if(page.commonObjs.has(it.fontName))f=page.commonObjs.get(it.fontName);}catch(e){}
+const nm=String((f&&f.name)||'')+' '+String((tc.styles[it.fontName]||{}).fontFamily||'');
+const o={p:p,str:it.str,x:t[4],y:vp.height-t[5],w:it.width||size*it.str.length*0.5,size:size,
+nameBold:/bold|black|heavy|semibold|demi|extrab|ultrab|\-sb\b|\-bd\b/i.test(nm)||!!(f&&(f.bold||f.black)),
+italic:/italic|oblique/i.test(nm)||!!(f&&f.italic),fname:nm};
+const s=pdfSampleColor(cv,sc,o);if(s){o.col=s.col;o.bg=s.bg;o.ink=s.ink;}
+const fam=Object.keys(CVX_FONTS).find(k=>nm.replace(/\s+/g,'').toLowerCase().includes(k.replace(/\s+/g,'').toLowerCase()));
+if(fam)famCount[fam]=(famCount[fam]||0)+it.str.length;
+items.push(o);
+});
+if(full&&p===1)photo=await pdfExtractPhoto(lib,page);
+page.cleanup();
+}
+if(!items.length)throw new Error('el PDF no tiene texto que se pueda leer (probablemente es escaneado o es una imagen).');
+/* Negrita: por el nombre de la fuente; si el PDF no lo indica, por el grosor del trazo */
+const anyNameBold=items.some(i=>i.nameBold);
+if(anyNameBold)items.forEach(i=>{i.bold=i.nameBold;});
+else{
+const bySize={};items.forEach(i=>{if(i.ink==null)return;const k=Math.round(i.size*2);(bySize[k]=bySize[k]||[]).push(i.ink);});
+const med={};Object.keys(bySize).forEach(k=>{const a=bySize[k].sort((x,y)=>x-y);med[k]=a[Math.floor(a.length/2)];});
+const all=items.map(i=>i.ink).filter(v=>v!=null).sort((a,b)=>a-b),gm=all.length?all[Math.floor(all.length*0.4)]:0;
+items.forEach(i=>{const m=Math.min(med[Math.round(i.size*2)]||gm,gm||1e9);i.bold=i.ink!=null&&m>0&&i.ink>m*1.25;});
+}
+/* Tamaño del texto común */
+const sz={};items.forEach(i=>{const k=Math.round(i.size*4)/4;sz[k]=(sz[k]||0)+i.str.length;});
+const body=+Object.keys(sz).sort((a,b)=>sz[b]-sz[a])[0];
+/* Líneas, separando columnas */
+const lines=[];
+for(let p=1;p<=NP;p++){
+const its=items.filter(i=>i.p===p);if(!its.length)continue;
+let split=null;
+const tot=its.length;
+let bestRun=0,runStart=-1;
+for(let x=pageW*0.2;x<=pageW*0.6;x+=2){
+const cross=its.filter(i=>i.x<x&&i.x+i.w>x).length;
+if(cross<=Math.max(2,tot*0.04)){if(runStart<0)runStart=x;const run=x-runStart;if(run>bestRun){bestRun=run;split=runStart+run/2;}}
+else runStart=-1;
+}
+let groups=[its];
+if(split&&bestRun>=6){
+const L=its.filter(i=>i.x+i.w<=split+1),R=its.filter(i=>i.x>=split-1),M=its.filter(i=>!(i.x+i.w<=split+1)&&!(i.x>=split-1));
+const ln=a=>new Set(a.map(i=>Math.round(i.y/3))).size;
+if(ln(L)>=5&&ln(R)>=5){groups=[M,L,R].filter(g=>g.length);lines.twoCol=true;lines.split=split;}
+}
+groups.forEach((g,gi)=>{
+const srt=g.slice().sort((a,b)=>a.y-b.y||a.x-b.x);
+const ls=[];
+srt.forEach(i=>{
+const l=ls.find(l=>Math.abs(l.y-i.y)<Math.min(l.size,i.size)*0.45);
+if(l){l.items.push(i);l.size=Math.max(l.size,i.size);}else ls.push({y:i.y,size:i.size,items:[i]});
+});
+ls.sort((a,b)=>a.y-b.y);
+ls.forEach(l=>{
+l.items.sort((a,b)=>a.x-b.x);
+const segs=[];let cur=null,prev=null;
+l.items.forEach(i=>{
+const gap=prev?i.x-(prev.x+prev.w):0;
+if(!cur||gap>Math.max(i.size,prev.size)*1.0){cur={text:'',x:i.x,bold:true,boldAny:false,size:i.size,col:i.col,parts:[]};segs.push(cur);}
+else if(gap>i.size*0.12&&!/\s$/.test(cur.text)&&!/^\s/.test(i.str))cur.text+=' ';
+cur.text+=i.str;cur.x1=i.x+i.w;cur.bold=cur.bold&&i.bold;cur.boldAny=cur.boldAny||i.bold;cur.parts.push({t:i.str,b:i.bold,it:i.italic});
+prev=i;
+});
+segs.forEach(s=>{s.text=pdfClean(s.text);});
+const ss=segs.filter(s=>s.text);
+if(!ss.length)return;
+const text=ss.map(s=>s.text).join('\t');
+lines.push({p:p,g:gi,y:l.y,x:ss[0].x,size:l.size,segs:ss,text:text,flat:ss.map(s=>s.text).join(' '),bold:ss.every(s=>s.bold),firstBold:ss[0].bold,startBold:!!(ss[0].parts.find(x=>pdfClean(x.t))||{}).b,col:ss[0].col,items:l.items});
+});
+});
+}
+{const d=pdfDeinterleave(lines);lines.length=0;d.forEach(x=>lines.push(x));}
+/* Nombre: el texto más grande de la primera página */
+const p1=lines.filter(l=>l.p===1);
+let nameL=null;p1.forEach(l=>{if(!pdfSecKey(l.flat)&&l.flat.length<70&&(!nameL||l.size>nameL.size+0.2))nameL=l;});
+const used=new Set();
+let fullName='',jobTitle='';
+if(nameL&&nameL.size>body*1.25){
+fullName=nameL.flat;used.add(nameL);
+const sib=lines.filter(l=>l.p===1&&l.g===nameL.g&&l.y>nameL.y).sort((a,b)=>a.y-b.y);
+const jt=[];let lastY=nameL.y;
+for(const l of sib){
+if(pdfSecKey(l.flat)||l.y-lastY>Math.max(l.size,nameL.size)*2.6)break;
+if(/@|\+?\d[\d\s().-]{7,}|linkedin|github|http|www\.|\|/.test(l.flat))break;
+if(!(l.size>body*1.05||l.bold||(!jt.length&&l.flat.length<90&&l.segs.length===1)))break;
+jt.push(l.flat);used.add(l);lastY=l.y;
+if(jt.length>=3)break;
+}
+jobTitle=jt.join('\n');
+}
+/* Secciones */
+const secs=[];let cur={key:'_head',title:'',lines:[]};secs.push(cur);
+const heads=[];
+lines.forEach(l=>{
+if(used.has(l))return;
+let k=pdfSecKey(l.flat);
+const short=l.flat.length<=40&&l.flat.split(' ').length<=5&&!/\d|@|\|/.test(l.flat);
+const looksHead=short&&l.segs.length===1&&(l.flat===l.flat.toUpperCase()&&/[A-ZÁÉÍÓÚÑ]{3}/.test(l.flat))&&(l.bold||l.size>=body*1.04);
+if(!k&&looksHead){const t=pdfNorm(l.flat);const kw=PDF_SEC_KW.find(x=>x[1].test(t));k=kw?kw[0]:'_other';}
+if(k&&(k!=='_other'||looksHead)){
+/* título partido en 2 renglones (ej. «HABILIDADES» / «TÉCNICAS») */
+if(cur.key===k&&!cur.lines.length){cur.title+=' '+l.flat;return;}
+const prevHead=heads[heads.length-1];
+if(prevHead&&!cur.lines.length&&cur.key!=='_head'&&prevHead.l.g===l.g&&l.y-prevHead.l.y<l.size*1.6&&k==='_other'){cur.title+=' '+l.flat;return;}
+cur={key:k,title:l.flat,lines:[],l:l};secs.push(cur);heads.push(cur);
+return;
+}
+cur.lines.push(l);
+});
+/* Unir títulos partidos que se leyeron como 2 secciones (ej. «HABILIDADES» + «TÉCNICAS») */
+for(let i=1;i<secs.length;i++){
+const a=secs[i-1],b=secs[i];
+if(a.key!=='_head'&&!a.lines.length&&a.l&&b.l&&a.l.g===b.l.g&&b.l.y-a.l.y<b.l.size*1.8){
+const k2=pdfSecKey(a.title+' '+b.title);
+b.key=k2||(b.key==='_other'?a.key:b.key);b.title=a.title+' '+b.title;secs.splice(i-1,1);i--;
+}
+}
+const out={fullName:pdfTxt(fullName),jobTitle:pdfTxt(jobTitle),contactItems:[],profileSummary:'',experience:[],education:[],courses:[],skillsHard:[],skillsSoft:[],languages:[],references:[],sectionTitles:{},hiddenSections:[]};
+const contactLines=[],order=[],extra=[];
+secs.forEach(s=>{
+if(s.key==='_head'){s.lines.forEach(l=>contactLines.push(l));return;}
+if(s.key==='_other'){if(s.lines.length)extra.push(pdfTitleCase(s.title)+': '+s.lines.map(l=>l.flat).join(' '));return;}
+if(!order.includes(s.key))order.push(s.key);
+const t=pdfTitleCase(s.title);
+if(!PDF_DEF_TITLES[s.key].some(d=>pdfNorm(d)===pdfNorm(t)))out.sectionTitles[s.key]=t;
+const L=s.lines;
+if(s.key==='contact'){L.forEach(l=>contactLines.push(l));return;}
+if(s.key==='profile'){out.profileSummary=pdfTxt(pdfJoinPara(L));return;}
+if(s.key==='skillsHard'||s.key==='skillsSoft'){out[s.key]=out[s.key].concat(pdfSplitList(L));return;}
+if(s.key==='languages'){out.languages=out.languages.concat(pdfLangs(L));return;}
+if(s.key==='experience'){out.experience=out.experience.concat(pdfEntries(L,'exp',full));return;}
+if(s.key==='education'){out.education=out.education.concat(pdfEntries(L,'edu',full));return;}
+if(s.key==='courses'){out.courses=out.courses.concat(pdfCourses(L));return;}
+if(s.key==='references'){out.references=out.references.concat(pdfRefs(L));return;}
+});
+/* Texto sin título al principio (antes de cualquier sección): contacto y, si es un párrafo largo, perfil */
+const headPara=[];
+contactLines.forEach(l=>{if(l.flat.length>90&&!/@|\|/.test(l.flat))headPara.push(l);});
+if(!out.profileSummary&&headPara.length)out.profileSummary=pdfTxt(pdfJoinPara(headPara));
+out.contactItems=pdfContacts(contactLines.filter(l=>!headPara.includes(l)));
+if(extra.length){out.profileSummary=(out.profileSummary?out.profileSummary+' ':'')+pdfTxt(extra.join(' '));notes.push('Las secciones que no tienen equivalente en el CV se agregaron al final del Perfil.');}
+const has={contact:out.contactItems.length,profile:out.profileSummary,experience:out.experience.length,education:out.education.length,courses:out.courses.length,skillsHard:out.skillsHard.length,skillsSoft:out.skillsSoft.length,languages:out.languages.length,references:out.references.length};
+out.hiddenSections=SECTION_KEYS.filter(k=>!has[k]);
+out.showSoftInOneCol=out.skillsSoft.length>0;
+/* Formato (solo «Completa») */
+let config=null;
+if(full){
+config={};
+const fam=Object.keys(famCount).sort((a,b)=>famCount[b]-famCount[a])[0];
+if(fam){const opt=[...document.querySelectorAll('#font-family-select option')].map(o=>o.value).find(v=>v.indexOf("'"+fam+"'")===0);if(opt)config.fontFamily=opt;}
+else notes.push('La fuente del PDF no está entre las del editor: se mantiene la actual.');
+const expHead=secs.filter(s=>s.key==='experience').some(s=>s.lines.some(l=>l.startBold&&/\|/.test(l.flat)));
+config.layout=lines.twoCol?'2-col':(expHead?'ats':'1-col');
+/* El texto común del CV (descripciones) mide 0,9 del tamaño base */
+config.fontSize=Math.round(Math.min(15,Math.max(9,(body/0.75)/0.9))*2)/2;
+const ref=(heads[0]&&heads[0].l&&heads[0].l.col)||(nameL&&nameL.col);
+if(ref){
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+let bestK=null,bd=1e9;
+Object.keys(palettes).forEach(k=>{const c=hex(palettes[k].primary);const d=Math.hypot(c[0]-ref[0],c[1]-ref[1],c[2]-ref[2]);if(d<bd){bd=d;bestK=k;}});
+if(bestK)config.palette=bestK;
+}
+const ord=order.concat(cvState.sectionOrder.filter(k=>!order.includes(k))).filter(k=>INITIAL.sectionOrder.includes(k));
+if(ord.length===INITIAL.sectionOrder.length)config.sectionOrder=ord;
+config.showPhoto=!!photo&&config.layout!=='ats';
+config.showCuil=out.contactItems.some(c=>c.type==='cuil');
+}
+return {exact:false,content:out,config:config,photo:full?photo:null,notes:notes};
+}
+/* Bloques de 2 columnas dentro de una página de 1 columna (ej. «EDUCACIÓN | HABILIDADES» lado a lado):
+   se lee primero toda la columna izquierda y después la derecha */
+function pdfDeinterleave(lines){
+const out=[];let i=0;
+const isMulti=l=>l.segs.length>=2&&l.segs.every(sg=>pdfSecKey(sg.text));
+while(i<lines.length){
+const l=lines[i];
+if(!isMulti(l)){out.push(l);i++;continue;}
+const xs=l.segs.map(sg=>sg.x),cols=xs.map(()=>[]);
+const bnd=xs.map((cx,k)=>k?cx-Math.min(40,(cx-xs[k-1])*0.3):-1e9);
+const colOf=x=>{let j=0;bnd.forEach((b,k)=>{if(x>=b)j=k;});return j;};
+const push=ln=>{
+const by={};ln.segs.forEach(sg=>{const j=colOf(sg.x);(by[j]=by[j]||[]).push(sg);});
+Object.keys(by).forEach(j=>{const ss=by[j];cols[j].push(Object.assign({},ln,{segs:ss,x:ss[0].x,text:ss.map(x=>x.text).join('\t'),flat:ss.map(x=>x.text).join(' '),bold:ss.every(x=>x.bold),firstBold:ss[0].bold,startBold:!!(ss[0].parts.find(x=>pdfClean(x.t))||{}).b}));});
+};
+push(l);i++;
+while(i<lines.length){
+const n=lines[i];
+if(n.p!==l.p||n.g!==l.g||isMulti(n))break;
+if(n.segs.some(sg=>xs.some((cx,k)=>k&&sg.x<bnd[k]&&(sg.x1||sg.x)>cx+6)))break;
+push(n);i++;
+}
+cols.forEach(c=>c.forEach(x=>out.push(x)));
+}
+return out;
+}
+function pdfJoinPara(L){
+let s='';
+L.forEach(l=>{const t=l.flat;if(!s){s=t;return;}s=/[-‐]$/.test(s)&&/^[a-záéíóúñ]/.test(t)?s.slice(0,-1)+t:s+' '+t;});
+return s;
+}
+function pdfSplitList(L){
+const out=[];
+L.forEach(l=>l.segs.forEach(sg=>{
+pdfClean(sg.text).split(/\s*[,;•●▪■·|]\s*|\s+[-–]\s+(?=[A-ZÁÉÍÓÚÑ])/).forEach(x=>{x=x.replace(PDF_BUL,'').trim();if(x&&x.length<=80)out.push(x);});
+}));
+/* renglones cortados: una palabra suelta en minúscula se une con la anterior */
+const res=[];out.forEach(x=>{if(res.length&&/^[a-záéíóúñ(]/.test(x)&&!/,$/.test(res[res.length-1])&&x.split(' ').length<=2&&L.length>1)res[res.length-1]+=' '+x;else res.push(x);});
+return res.slice(0,100);
+}
+function pdfLangs(L){
+const out=[];
+const LANG=/^(espa[nñ]ol|castellano|ingl[eé]s|portugu[eé]s|franc[eé]s|italiano|alem[aá]n|chino|mandar[ií]n|japon[eé]s|ruso|[aá]rabe|coreano|hebreo|catal[aá]n|guaran[ií]|holand[eé]s|neerland[eé]s|sueco|polaco|griego|turco|hindi|quechua|lengua de se[nñ]as|english|spanish|portuguese|french|german|italian)\b/i;
+const toks=[];L.forEach(l=>l.segs.forEach(sg=>sg.text.split(/\s*\|\s*/).forEach(t=>{t=t.replace(PDF_BUL,'').trim();if(t)toks.push(t);})));
+toks.forEach(t=>{
+const m=t.match(/^([A-Za-zÁÉÍÓÚÑáéíóúñ ]{3,30}?)\s*\((.+)\)$/)||t.match(/^([A-Za-zÁÉÍÓÚÑáéíóúñ ]{3,30}?)\s*(?::|-|–|\s{2,})\s*(.+)$/);
+if(m&&(LANG.test(m[1])||!out.length||/:/.test(t)))out.push({name:m[1].trim(),level:m[2].trim()});
+else if(out.length&&!LANG.test(t))out[out.length-1].level=(out[out.length-1].level+' '+t).trim();
+else out.push({name:t,level:''});
+});
+return out;
+}
+function pdfFields(segsText){
+/* separa una línea de encabezado en partes: «Puesto | Empresa | Lugar | Período» o columnas separadas por espacio */
+const parts=[];segsText.forEach(t=>t.split(/\s+\|\s+|\s*\|\s*/).forEach(x=>{x=x.trim();if(x)parts.push(x);}));
+return parts;
+}
+function pdfMergeWrapped(L){
+const res=[];
+L.forEach(l=>{
+const pv=res[res.length-1];
+if(pv&&l.segs.length>1&&l.segs.length===pv.segs.length&&!PDF_BUL.test(l.flat)&&!l.firstBold&&l.p===pv.p&&l.y-pv.y<Math.max(l.size,pv.size)*1.7&&!PDF_PERIOD.test(l.flat)&&!PDF_PERIOD.test(pv.flat)
+&&l.segs.every((sg,i)=>Math.abs(sg.x-pv.segs[i].x)<4||Math.abs(sg.x1-pv.segs[i].x1)<4)){
+const m=Object.assign({},pv,{segs:pv.segs.map((sg,i)=>Object.assign({},sg,{text:sg.text+' '+l.segs[i].text,parts:(sg.parts||[]).concat([{t:' '},...(l.segs[i].parts||[])]),x1:l.segs[i].x1}))});
+m.flat=m.segs.map(x=>x.text).join(' ');m.text=m.segs.map(x=>x.text).join('\t');m.y=l.y;
+res[res.length-1]=m;return;
+}
+res.push(l);
+});
+return res;
+}
+function pdfEntries(L,kind,full){
+L=pdfMergeWrapped(L);
+const ents=[];let e=null;
+const isBul=t=>PDF_BUL.test(t)&&!/^\s*-?\d/.test(t);
+L.forEach(l=>{
+const t=l.flat;
+const bul=isBul(t);
+const hasDate=PDF_PERIOD.test(t)&&t.length<140;
+if(e&&!e.desc.length&&/[-–—|,]\s*$/.test(e.head[e.head.length-1].flat)){e.head.push(l);return;}
+const head=!bul&&(l.startBold||(hasDate&&l.segs.length>1)||(hasDate&&t.length<70));
+if(head&&(!e||e.desc.length||(e.head.length>=2&&l.startBold&&kind==='exp')||(kind==='edu'&&l.startBold&&e.head.length&&e.head.some(h=>h.startBold))))
+{e={head:[l],desc:[]};ents.push(e);return;}
+if(!e){e={head:[l],desc:[]};ents.push(e);return;}
+if(head&&!e.desc.length){e.head.push(l);return;}
+if(!e.desc.length&&!bul&&e.head.length<2&&kind==='edu'){e.head.push(l);return;}
+if(!e.desc.length&&!bul&&e.head.length<2&&!l.startBold&&t.length<90&&kind==='exp'&&!/[.;]$/.test(t)){e.head.push(l);return;}
+e.desc.push(l);
+});
+return ents.map(en=>{
+let S='';en.head.forEach((h,i)=>{const t=h.segs.map(x=>x.text).join(' | ');const pipe=/\|/.test(h.flat)||(i&&/\|/.test(en.head[i-1].flat));S+=(i?(pipe&&!/\|\s*$/.test(S)&&!/^\s*\|/.test(t)?' ':' | '):'')+t;});
+let parts=pdfFields([S]);
+let period='';
+for(let i=0;i<parts.length;i++){const m=parts[i].match(PDF_PERIOD);if(m){period=m[0].trim();parts[i]=parts[i].replace(m[0],'').replace(/^[\s,–—-]+|[\s,–—(-]+$/g,'').trim();if(!parts[i])parts.splice(i,1);break;}}
+if(kind==='exp'){
+const LOCRE=/,|remoto|argentina|buenos aires|caba|c[oó]rdoba|rosario|mendoza|santa fe|la plata|h[ií]brido|presencial/i;
+if(parts.length&&(parts.length<2||(parts.length===2&&LOCRE.test(parts[1])))){const m=parts[0].match(/^(.+?)\s+[–—@]\s+(.+)$/);if(m)parts.splice(0,1,m[1],m[2]);}
+let loc='';let li=-1;parts.forEach((p,i)=>{if(i>0&&/,|remoto|argentina|buenos aires|caba|c[oó]rdoba|rosario|mendoza|santa fe|la plata|h[ií]brido|presencial/i.test(p))li=i;});
+if(li>0&&parts.length>2){loc=parts.splice(li,1)[0];}
+else if(parts.length>=3)loc=parts.splice(2,1)[0];
+const role=parts[0]||'',company=parts.slice(1).join(' – ');
+return {role:pdfTxt(role),company:pdfTxt(company),location:pdfTxt(loc),period:pdfTxt(period),description:pdfDesc(en.desc,full)};
+}
+const STAT=/complet|finaliz|graduad|egresad|en curso|cursando|incomplet|abandon|t[ií]tulo|recibid|avanzad|materias|homolog|secundari/i;
+parts=parts.reduce((a,p,i)=>a.concat(i?p.split(/\s+[–—]\s+/):[p]),[]);
+const si=parts.findIndex((p,i)=>i>0&&STAT.test(p));
+let status='';if(si>0)status=parts.splice(si,1)[0];
+let inst=parts.slice(1).join(' – ');
+en.desc.forEach(l=>{const t=l.flat.replace(PDF_BUL,'');if(!status&&STAT.test(t)&&t.length<60)status=t;else inst=(inst+' '+t).trim();});
+return {degree:pdfTxt(parts[0]||''),institution:pdfTxt(inst),period:pdfTxt(period),status:pdfTxt(status)};
+}).filter(x=>Object.values(x).some(v=>v));
+}
+function pdfDesc(L,full){
+const out=[];
+const fmt=l=>{
+if(!full)return pdfEsc(l.flat);
+return l.segs.map(sg=>{
+let h='';(sg.parts||[{t:sg.text,b:sg.bold}]).forEach(p=>{let t=pdfEsc(p.t);if(p.b&&!l.bold&&t.trim())t='<b>'+t+'</b>';if(p.it&&t.trim())t='<i>'+t+'</i>';h+=t;});
+return h.replace(/\s+/g,' ').replace(/<\/b>(\s*)<b>/g,'$1').replace(/<\/i>(\s*)<i>/g,'$1').trim();
+}).join(' ');
+};
+L.forEach(l=>{
+const t=fmt(l);
+if(PDF_BUL.test(l.flat))out.push('• '+t.replace(/^((?:<[bi]>)*)\s*[•●▪■◦○‣∙·\-–*➢➤►✓✔]\s*/,'$1').trim());
+else if(out.length)out[out.length-1]+=' '+t;
+else out.push(t);
+});
+return out.join('<br>');
+}
+function pdfCourses(L){
+const out=[];let last=null;
+L.forEach(l=>{
+const parts=pdfFields(l.segs.map(s=>s.text)).map(p=>p.replace(PDF_BUL,''));
+if(parts.length===1&&!/\b(19|20)\d{2}\b/.test(parts[0])&&last&&!l.startBold){last.institution=last.institution?last.institution+' '+parts[0]:parts[0];return;}
+let year='';
+for(let i=parts.length-1;i>=0;i--){const m=parts[i].match(/\b(?:19|20)\d{2}\b/);if(m&&parts[i].length<=12){year=parts[i].replace(/[()]/g,'').trim();parts.splice(i,1);break;}}
+if(!parts.length){if(year&&last&&!last.year)last.year=year;return;}
+if(!year&&parts.length){const m=parts[parts.length-1].match(/\s*\(((?:19|20)\d{2})\)\s*$/);if(m){year=m[1];parts[parts.length-1]=parts[parts.length-1].slice(0,m.index).trim();}}
+let title=parts[0]||'',inst=parts.slice(1).join(' – ');
+/* «Título (negrita) – Institución»: se separa por la negrita */
+const sg=l.segs[0];
+if(!inst&&sg&&sg.parts&&sg.parts.some(x=>x.b)&&sg.parts.some(x=>!x.b&&pdfClean(x.t).replace(/^[–—-]\s*/,''))){
+const b=pdfClean(sg.parts.filter(x=>x.b).map(x=>x.t).join(' ')),nb=pdfClean(sg.parts.filter(x=>!x.b).map(x=>x.t).join(' ')).replace(/^[–—-]\s*/,'');
+if(title.indexOf(b)===0){title=b;inst=nb.replace(/^\(?(?:19|20)\d{2}\)?$/,'');}
+}
+if(!inst&&!(sg&&sg.parts&&sg.parts.some(x=>x.b))){const m=title.match(/^(.+?)\s+[–—-]\s+(.+)$/);if(m){title=m[1];inst=m[2];}}
+if(!year){const m=title.match(/\(?\b((?:19|20)\d{2})\b\)?\s*$/);if(m){year=m[1];title=title.replace(m[0],'').trim();}}
+last={title:title,institution:inst,year:year};out.push(last);
+});
+return out.map(c=>({title:pdfTxt(c.title),institution:pdfTxt(c.institution),year:pdfTxt(c.year)})).filter(c=>c.title);
+}
+function pdfRefs(L){
+L=pdfSubCols(L);
+const out=[];let r=null;
+const isC=t=>/@|\+?\d[\d\s().-]{7,}|\btel[ée]?f?\b|\bcel\b/i.test(t);
+const addRest=(rest)=>{rest.split(/\s+[–—]\s+|\s+\|\s+/).forEach(x=>{x=x.trim();if(!x)return;if(isC(x)&&!(r.contact&&/-$/.test(r.contact)))r.contact=r.contact?r.contact+' | '+x:x;else if(r.contact&&/-$/.test(r.contact))r.contact+=x;else if(!r.title)r.title=x;else if(r.contact)r.contact+=' '+x;else r.title+=' '+x;});};
+L.forEach(l=>{
+const t=l.flat.replace(PDF_BUL,'');
+const sg=l.segs[0],bp=sg&&sg.parts?pdfClean(sg.parts.filter(x=>x.b).map(x=>x.t).join(' ')):'';
+if(bp&&!isC(bp)&&t.indexOf(bp)===0){
+r={name:bp,title:'',contact:''};out.push(r);
+addRest(t.slice(bp.length).replace(/^[\s–—,-]+/,''));
+return;
+}
+if(!r){r={name:t,title:'',contact:''};out.push(r);return;}
+addRest(t);
+});
+return out.map(x=>({name:pdfTxt(x.name),title:pdfTxt(x.title),contact:pdfTxt(x.contact)}));
+}
+/* Dos bloques uno al lado del otro dentro de una sección (ej. 2 referencias): primero el izquierdo y después el derecho */
+function pdfSubCols(L){
+const two=L.filter(l=>l.segs.length===2);
+if(two.length<2||two.length<L.length*0.5)return L;
+const xs=two.map(l=>l.segs[1].x),x2=xs.sort((a,b)=>a-b)[Math.floor(xs.length/2)];
+if(!two.every(l=>Math.abs(l.segs[1].x-x2)<4))return L;
+const mk=(l,sg)=>Object.assign({},l,{segs:[sg],flat:sg.text,text:sg.text,bold:sg.bold,firstBold:sg.bold});
+const left=[],right=[];
+L.forEach(l=>{
+if(l.segs.length===2){left.push(mk(l,l.segs[0]));right.push(mk(l,l.segs[1]));}
+else if(l.segs[0].x>=x2-4)right.push(l);else left.push(l);
+});
+return left.concat(right);
+}
+function pdfContacts(L){
+const toks=[];
+L.forEach(l=>l.segs.forEach(sg=>sg.text.split(/\s+\|\s+|\s*[|•·]\s*/).forEach(t=>{t=pdfClean(t);if(t)toks.push(t);})));
+const out=[];
+toks.forEach(t=>{
+let type='other',v=t;
+if(/linkedin\.com/i.test(t))type='linkedin';
+else if(/github\.com/i.test(t))type='github';
+else if(/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)){type='email';v=t.replace(/^(e-?mail|correo)\s*:?\s*/i,'');}
+else if(/\b(cuil|cuit|dni)\b/i.test(t)||/\b\d{2}-\d{7,8}-\d\b/.test(t))type='cuil';
+else if(/nacimiento|\bnac\.|\(\d{1,2} años\)|^\d{1,2}\/\d{1,2}\/(19|20)\d{2}/i.test(t)){type='birth';v=t.replace(/^(fecha de )?nacimiento\s*:?\s*/i,'');}
+else if((t.match(/\d/g)||[]).length>=8&&/^[+\d\s().:\-a-záéíóúA-Z\/]*$/.test(t)){type='phone';v=t.replace(/^(tel[ée]fono|tel\.?|cel(ular)?\.?|whats?app|m[óo]vil)\s*:?\s*/i,'');}
+else if(/,/.test(t)||/argentina|buenos aires|caba|c[oó]rdoba|rosario|mendoza|santa fe|la plata|provincia/i.test(t)){type='location';v=t.replace(/^(direcci[oó]n|domicilio|ubicaci[oó]n)\s*:?\s*/i,'');}
+/* un valor cortado en 2 renglones (ej. un e-mail largo): se une con el anterior */
+if(type==='other'&&out.length&&/^[\w.\-\/]+$/.test(t)&&['email','linkedin','github'].includes(out[out.length-1].type)&&!/\s/.test(out[out.length-1].value)){out[out.length-1].value+=t;return;}
+out.push({type:type,value:v,icon:true});
+});
+return out.slice(0,20);
 }
 
 let _saving=false;

@@ -15,34 +15,42 @@
 | URL publicada | https://luchorcompartidos.github.io/lucho/CVAPP |
 | Tipo | Web HTML (un solo archivo, Tailwind por CDN) |
 | Estado | En uso |
-| Última versión (Release) | v0.23.0 — 2026-12-09 |
-| Se conecta con | ninguno (datos en localStorage; exporta/importa JSON, PDF y .docx) |
+| Última versión (Release) | v0.23.1 — 2026-12-09 |
+| Se conecta con | ninguno (datos en localStorage; exporta JSON, PDF y .docx; importa JSON y PDF) |
 | Dispositivos viejos (Android 5/6) | No aplica (sin APK) |
 
 ## 2. Etapa actual
-**Etapa 1.0 — PDF legible por los ATS**
-- Objetivo de la etapa: que el PDF de «Imprimir/PDF» tenga el texto en orden de lectura (cada título de sección seguido de su contenido), para los filtros ATS y para copiar y pegar.
-- Hecho hasta ahora: causa encontrada y arreglada en la v0.23.0 (ver Decisiones). Verificado con Chrome sin pantalla: modos ATS, 1 columna y 2 columnas, y CV de 2 páginas; el PDF se ve idéntico (comparado píxel a píxel) y el texto sale en orden.
-- En curso: falta la prueba del usuario en su equipo (imprimir desde la app, copiar todo el texto del PDF en Acrobat y pegarlo).
+**Etapa 1.1 — PDF directo igual al de «Imprimir» + Importar PDF**
+- Objetivo de la etapa: que «Guardar CV → PDF» (descarga directa, sin el diálogo del navegador) se vea igual que «Imprimir/PDF», y poder empezar a editar un CV desde un PDF.
+- Hecho en la v0.23.1: el PDF directo usa la misma fuente y el mismo grosor del CV, incrustada (antes: Helvetica), con el texto en el orden de lectura; título del PDF = nombre del archivo (también en «Imprimir»); nuevo botón «Importar PDF» con «Completa» (texto + formato) y «Sólo Texto». Verificado con Chrome sin pantalla (ver Datos técnicos).
+- En curso: falta la prueba del usuario en su equipo.
 
 ## 3. Próximos pasos
-1. Prueba del usuario: Imprimir/PDF en modo ATS → abrir en Acrobat → seleccionar todo, copiar y pegar → cada título tiene que quedar arriba de su contenido.
-2. Si un ATS real sigue leyendo mal: revisar los «|» entre datos (podrían ir como texto plano en lugar de elementos aparte) y la exportación .docx del modo ATS.
-3. Ordenar las Releases viejas (opcional): v0.20 sin Release; v0.21 y v0.22 en el mismo commit; v0.22b sin descripción.
+1. Prueba del usuario: Guardar CV → PDF y abrirlo en Acrobat junto al de Imprimir/PDF (tipografía, grosor y título = nombre del archivo). Copiar y pegar el texto (orden ATS).
+2. Probar «Importar PDF» con: un PDF guardado con «Guardar CV → PDF» (tiene que volver exacto), uno de «Imprimir/PDF» y un CV ajeno (Word u otro sitio); anotar qué secciones se leyeron mal.
+3. Si un ATS real sigue leyendo mal: revisar los «|» entre datos y la exportación .docx del modo ATS.
+4. Ordenar las Releases viejas (opcional): v0.20 sin Release; v0.21 y v0.22 en el mismo commit; v0.22b sin descripción.
 
 ## 4. Decisiones tomadas
 - 2026-11-17 Estándar de versiones de la caja de apps (número en el HTML, Changelog desde Releases, aviso de versión nueva) — en los 4 HTML del repo, con un solo número de versión.
+- 2026-12-09 PDF directo sin el diálogo de impresión: el navegador no deja guardar como PDF sin ese diálogo, así que «Guardar CV → PDF» se arma con pdf-lib: fondo, líneas, íconos y foto como imagen PNG a 3x (sin pérdida; antes JPEG a 2x) y el texto encima con la MISMA fuente del CV (archivo TrueType de Fontsource, igual al de Google Fonts, en el grosor que elige el navegador), en el orden visual de lectura. Si la fuente no se puede descargar, Helvetica como antes. Diferencia con «Imprimir»: posiciones dentro de ~0,4 pt; el texto sale idéntico.
+- 2026-12-09 Título del PDF = nombre del archivo (Acrobat mostraba «Diseñador y Editor…»): en «Imprimir» se cambia `document.title` en `beforeprint` y se restaura en `afterprint`; en el PDF directo, `setTitle`.
+- 2026-12-09 Importar PDF: el PDF directo guarda en sus propiedades (`/CVAPPData`, invisible) los datos del CV que se ven en la hoja + la configuración + la foto, así se recupera exacto. Para otros PDF, lectura aproximada con pdf.js (títulos de sección, negritas por nombre de fuente o por grosor del trazo, fechas, «|», columnas). «Sólo Texto» no toca el formato. Los PDF escaneados no se pueden leer (sin OCR).
+- 2026-12-09 Release Patch (pedido del usuario) aunque son funciones nuevas.
 - 2026-12-09 Orden de lectura del PDF: en la copia que se imprime (`#print-pages`, función `flattenForPrint`) se quitan los controles ocultos que flotan y los ítems `position:relative` sin desplazamiento pasan a `static` — Chrome guarda el texto del PDF en el orden en que pinta y pinta los posicionados al final; como cada ítem (`.editable-item`, `.row-item`) era relative y los títulos no, quedaban todos los títulos primero. Se hizo solo en la copia de impresión para no tocar la edición.
 
 ## 5. Pendientes / dudas abiertas
-- [ ] Resultado de la prueba del usuario con el PDF de la v0.23.0.
+- [ ] Resultado de la prueba del usuario con el PDF de la v0.23.0 y la v0.23.1 (PDF directo e Importar PDF).
+- [ ] Importar PDF ajeno: el interlineado y el espaciado entre secciones no se leen (se mantienen los actuales); fuentes fuera de las 5 del editor tampoco.
 - [ ] CV1.html tiene el mismo `.editable-item{position:relative}` pero imprime de otra forma (sin `#print-pages`); no se revisó.
 
 ## 6. Datos técnicos clave
 - Archivos principales: `CVAPP.html` (la app), `CVAPP2.html`, `CV1.html` e `index.html` (otras variantes; comparten el número de versión), JSON de ejemplo.
 - Cómo se publica: push a `main` con `[major]` / `[minor]` / `[patch]` en el commit → `release.yml` crea tag y Release → dispara `pages.yml` (Pages se publica al publicar una Release). Antes de subir, escribir el número nuevo en el `<meta name="app-version">` de los 4 HTML.
+- PDF directo: `exportPDF()` → `cvxCollectRuns` (texto por renglón, en orden visual con `order` CSS), `cvxLoadFaces` (Fontsource: TTF, si no WOFF de npm/unpkg), `cvxEmbedFace` (fuente TrueType WinAnsi armada a mano, sin fontkit), `cvxDrawRunFace` (renglón entero o palabra por palabra si está justificado), `cvxReimportData`.
+- Importar PDF: `importPDF()` → `loadPdfJs()` (pdfjs-dist 6.2.108 por CDN; respaldo 4.10.38 legacy) → `pdfReadCvappData` o `pdfParseGeneric` → `applyPdfImport` (pasa por `normalizeImport` y `sanitizeConfig`, como los JSON).
 - Impresión/PDF: `buildPrint()` (evento `beforeprint`) arma `#print-pages` con una copia de `#cv-paper` por hoja A4, desplazada `-k*297mm`; `flattenForPrint()` la deja en orden de lectura.
-- Cómo se prueba (entorno de Claude): no hay salida al CDN de Tailwind; se compila el CSS con `tailwindcss` 4 de `/opt/npm-tools` (clases sacadas del propio HTML) y se inyecta interceptando `cdn.tailwindcss.com` con Playwright + `/usr/bin/google-chrome`; después `setLayout('ats')`, `buildPrint()`, `page.pdf()` y `pdftotext -raw` (orden guardado) para ver el orden; `pdftoppm` + comparación de imágenes para confirmar que no cambió el aspecto.
+- Cómo se prueba (entorno de Claude): scripts listos en `pruebas/pdf/` (ver su README: exportar PDF directo y nativo, comparar, importar). No hay salida al CDN de Tailwind; se compila el CSS con `tailwindcss` 4 de `/opt/npm-tools` (clases sacadas del propio HTML) y se inyecta interceptando `cdn.tailwindcss.com` con Playwright + `/usr/bin/google-chrome`; después `setLayout('ats')`, `buildPrint()`, `page.pdf()` y `pdftotext -raw` (orden guardado) para ver el orden; `pdftoppm` + comparación de imágenes para confirmar que no cambió el aspecto.
 - Releases: según `ESTANDAR-VERSIONES.md` del repo home.
 
 ## 7. Historial (resumido)
@@ -51,6 +59,7 @@
 - v0.22.1 2026-11-17 — estándar de versiones en los 4 HTML.
 - v0.22.2 2026-11-18 — aviso de versión: reconsulta GitHub y mensajes más precisos.
 - v0.23.0 2026-12-09 — PDF con el texto en orden de lectura (ATS y copiar/pegar), sin cambios visibles.
+- v0.23.1 2026-12-09 — Guardar CV → PDF con la fuente real del CV (igual a Imprimir), título del PDF = nombre del archivo, Importar PDF (Completa / Sólo Texto).
 
 ---
 *Al cerrar cada sesión: actualizar secciones 1, 2, 3 y 7, y subir el archivo al repo.*
