@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.24.0">
+<meta name="app-version" content="v0.24.1">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -683,7 +683,8 @@ ${cvState.references.map((ref)=>`
 }
 
 /* ===== Layout ATS: una sola columna, sin foto ni íconos, orden de lectura = orden del documento ===== */
-function atsSep(){return '<span class="mx-1.5 text-slate-400">|</span>';}
+/* El <wbr> deja cortar el renglón después del «|»; sin él, el final de la fecha quedaba pegado al dato siguiente y se partía al medio */
+function atsSep(){return '<span class="mx-1.5 text-slate-400">|</span><wbr>';}
 function atsContact(){
 const items=contactVisible().filter(it=>it.type!=='birth');
 return items.map((it,i)=>(i?atsSep():'')+`<span class="row-item contact-row relative inline-flex items-center"><span data-ct="${it.type}" contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)" style="white-space:pre-line">${escHtml(it.value)}</span>${contactActions(it)}</span>`).join('');
@@ -725,7 +726,7 @@ experience:()=>`<div class="cv-section-gap">
 ${cvState.experience.map((exp,idx)=>`
 <div class="editable-item page-break-inside-avoid" data-id="${exp.id}">
 <div class="item-actions no-print">${expMoveBtns(exp,idx)}${del('removeExperience',exp.id)}</div>
-<div class="text-[0.95em] leading-snug mb-1"><h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="inline font-bold text-slate-800">${exp.role}</h4>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)" class="font-medium text-[var(--cv-primary-color)]">${exp.company}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-600">${exp.location}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="font-semibold text-slate-600">${exp.period}</span></div>
+<div class="text-[0.95em] leading-snug mb-1"><h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="inline font-bold text-slate-800">${exp.role}</h4>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)" class="font-medium text-[var(--cv-primary-color)]">${exp.company}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-600">${exp.location}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="whitespace-nowrap font-semibold text-slate-600">${exp.period}</span></div>
 <div contenteditable="true" onblur="updateExpItem('${exp.id}', 'description', cleanDesc(this.innerHTML))" class="text-[0.9em] text-slate-700 leading-snug space-y-0.5">${exp.description}</div>
 </div>`).join('')}
 </div>
@@ -738,7 +739,7 @@ education:()=>`<div class="cv-section-gap">
 ${cvState.education.map(edu=>`
 <div class="editable-item page-break-inside-avoid">
 <div class="item-actions no-print">${del('removeEducation',edu.id)}</div>
-<div class="text-[0.92em] leading-snug"><h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="inline font-bold text-slate-800">${edu.degree}</h4>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)" class="text-slate-700">${edu.institution}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)" class="font-semibold text-slate-600">${edu.period}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)" class="text-slate-600">${edu.status}</span></div>
+<div class="text-[0.92em] leading-snug"><h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="inline font-bold text-slate-800">${edu.degree}</h4>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)" class="text-slate-700">${edu.institution}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)" class="whitespace-nowrap font-semibold text-slate-600">${edu.period}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)" class="text-slate-600">${edu.status}</span></div>
 </div>`).join('')}
 </div>
 </div>`,
@@ -2381,16 +2382,22 @@ return new Uint8Array(await new Response(s).arrayBuffer());
 }
 /* WOFF (1) -> TrueType: cada tabla viene comprimida con zlib */
 async function cvxWoffToSfnt(b){
-const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
-const flavor=dv.getUint32(4),n=dv.getUint16(12),tabs=[],datas=[];
-for(let i=0;i<n;i++){const o=44+i*20;tabs.push({tag:dv.getUint32(o),off:dv.getUint32(o+4),comp:dv.getUint32(o+8),orig:dv.getUint32(o+12),ck:dv.getUint32(o+16)});}
-let size=12+16*n;
-for(const t of tabs){let d=b.subarray(t.off,t.off+t.comp);if(t.comp<t.orig)d=await cvxInflate(d);datas.push(d);size+=(d.length+3)&~3;}
-const out=new Uint8Array(size),ov=new DataView(out.buffer);
-const es=Math.floor(Math.log2(n)),sr=Math.pow(2,es)*16;
+const dv=new DataView(b.buffer,b.byteOffset,b.byteLength),n=dv.getUint16(12),tabs=[];
+for(let i=0;i<n;i++){
+const o=44+i*20,p=dv.getUint32(o+4),c=dv.getUint32(o+8);
+let d=b.subarray(p,p+c);if(c<dv.getUint32(o+12))d=await cvxInflate(d);
+tabs.push({tag:dv.getUint32(o),ck:dv.getUint32(o+16),d:d});
+}
+return cvxSfnt(dv.getUint32(4),tabs);
+}
+/* Archivo TrueType a partir de sus tablas (calcula la suma de control de las que no la traen) */
+function cvxSum(d){let t=0;for(let i=0;i<d.length;i+=4)t=(t+(((d[i]<<24)|((d[i+1]||0)<<16)|((d[i+2]||0)<<8)|(d[i+3]||0))>>>0))>>>0;return t;}
+function cvxSfnt(flavor,tabs){
+const n=tabs.length,es=Math.floor(Math.log2(n)),sr=Math.pow(2,es)*16;
+const out=new Uint8Array(tabs.reduce((a,t)=>a+((t.d.length+3)&~3),12+16*n)),ov=new DataView(out.buffer);
 ov.setUint32(0,flavor);ov.setUint16(4,n);ov.setUint16(6,sr);ov.setUint16(8,es);ov.setUint16(10,n*16-sr);
 let off=12+16*n;
-tabs.forEach((t,i)=>{const o=12+i*16;ov.setUint32(o,t.tag);ov.setUint32(o+4,t.ck);ov.setUint32(o+8,off);ov.setUint32(o+12,datas[i].length);out.set(datas[i],off);off+=(datas[i].length+3)&~3;});
+tabs.forEach((t,i)=>{const o=12+i*16;ov.setUint32(o,t.tag);ov.setUint32(o+4,t.ck==null?cvxSum(t.d):t.ck);ov.setUint32(o+8,off);ov.setUint32(o+12,t.d.length);out.set(t.d,off);off+=(t.d.length+3)&~3;});
 return out;
 }
 /* Lector mínimo de TrueType: métricas, anchos y tabla de caracteres */
@@ -2478,23 +2485,22 @@ const tr=rg.getBoundingClientRect(),mr=mk.getBoundingClientRect();
 s.remove();
 return _cvxBase[k]=(tr.height>0?(mr.top-tr.top)/tr.height:0.8);
 }
+/* Baja un grosor de la fuente; si una dirección falla o el archivo no sirve, prueba la siguiente. Devuelve lo que arme «use» o null */
+async function cvxFontTtf(id,w,use){
+for(const u of cvxFontUrls(id,w)){
+try{
+let b=await cvxFetchBytes(u);
+if(b[0]===0x77&&b[1]===0x4F&&b[2]===0x46&&b[3]===0x46)b=await cvxWoffToSfnt(b);
+return use(b);
+}catch(e){console.warn('Fuente '+id+' '+w+': '+u,e);}
+}
+return null;
+}
 async function cvxLoadFaces(doc,runs){
 const need=new Map(),faces={};
 runs.forEach(r=>{const F=CVX_FONTS[r.fam];if(!F)return;const w=cvxPickWeight(F.w,r.wt);need.set(r.fam+'|'+w,{fam:r.fam,id:F.id,w:w});});
 let n=0;
-for(const [key,f] of need){
-let face=null;
-for(const u of cvxFontUrls(f.id,f.w)){
-try{
-let b=await cvxFetchBytes(u);
-if(b[0]===0x77&&b[1]===0x4F&&b[2]===0x46&&b[3]===0x46)b=await cvxWoffToSfnt(b);
-const ttf=cvxParseTTF(b);
-face=cvxEmbedFace(doc,b,ttf,f.fam.replace(/\s+/g,'')+'-W'+f.w+'-'+(++n));
-break;
-}catch(e){console.warn('Fuente '+key+': '+u,e);}
-}
-faces[key]=face;
-}
+for(const [key,f] of need)faces[key]=await cvxFontTtf(f.id,f.w,b=>cvxEmbedFace(doc,b,cvxParseTTF(b),f.fam.replace(/\s+/g,'')+'-W'+f.w+'-'+(++n)));
 return faces;
 }
 function cvxFaceFor(faces,r){const F=CVX_FONTS[r.fam];return F?faces[r.fam+'|'+cvxPickWeight(F.w,r.wt)]||null:null;}
@@ -2645,6 +2651,46 @@ const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
 return new Uint8Array(await blob.arrayBuffer());
 }catch(e){return null;}
 }
+/* ===== Fuente del CV incrustada en el .docx: Word la muestra igual aunque la PC no la tenga instalada =====
+   Los archivos por grosor heredan nombre y estilo de la fuente variable («Montserrat Thin», «Regular» en la negrita): se corrigen para que Word los reconozca. */
+function cvxNameTtf(b,fam,bold){
+const T=t=>t.charCodeAt(0)*16777216+(t.charCodeAt(1)<<16)+(t.charCodeAt(2)<<8)+t.charCodeAt(3);
+const dv=new DataView(b.buffer,b.byteOffset,b.byteLength),tabs=[];
+for(let i=0,n=dv.getUint16(4);i<n;i++){const o=12+i*16,p=dv.getUint32(o+8);tabs.push({tag:dv.getUint32(o),d:b.slice(p,p+dv.getUint32(o+12))});}
+const get=t=>{const x=tabs.find(y=>y.tag===T(t));if(!x)throw new Error('La fuente no tiene la tabla '+t);return x;};
+const sty=bold?'Bold':'Regular',recs=[[1,fam],[2,sty],[3,'CVAPP '+fam+' '+sty],[4,fam+' '+sty],[6,fam.replace(/\s+/g,'')+'-'+sty]];
+const head=6+recs.length*12,nm=new Uint8Array(head+recs.reduce((a,r)=>a+r[1].length*2,0)),v=new DataView(nm.buffer);
+v.setUint16(2,recs.length);v.setUint16(4,head);
+let q=0;
+recs.forEach((r,i)=>{[3,1,0x409,r[0],r[1].length*2,q].forEach((x,k)=>v.setUint16(6+i*12+k*2,x));for(const ch of r[1]){v.setUint16(head+q,ch.charCodeAt(0));q+=2;}});
+get('name').d=nm;
+const os=new DataView(get('OS/2').d.buffer),hd=new DataView(get('head').d.buffer);
+os.setUint16(62,(os.getUint16(62)&~0x61)|(bold?0x20:0x40));hd.setUint16(44,bold?1:0);hd.setUint32(8,0);
+const out=cvxSfnt(dv.getUint32(0),tabs),ov=new DataView(out.buffer);
+ov.setUint32(ov.getUint32(12+tabs.findIndex(t=>t.tag===T('head'))*16+8)+8,(0xB1B0AFBA-cvxSum(out))>>>0);
+return out;
+}
+async function docxFonts(fam){
+const F=CVX_FONTS[fam];if(!F)return null;
+const f=await Promise.all([false,true].map(bold=>cvxFontTtf(F.id,cvxPickWeight(F.w,bold?700:400),b=>cvxNameTtf(b,fam,bold))));
+return f[0]&&f[1]?[{name:'normal',data:f[0]},{name:'negrita',data:f[1]}]:null;
+}
+/* docx.js solo declara la variante normal de cada fuente: se reescriben la tabla de fuentes (normal + negrita) y los ajustes (conservarlas al volver a guardar) */
+function docxFontParts(docu,fam){
+const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const k=docu.FontTable.fontOptionsWithKey.map(o=>'{'+o.fontKey.toUpperCase()+'}');
+return [
+{path:'word/fontTable.xml',data:X+'<w:fonts '+W+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:font w:name="'+fam+'"><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/><w:embedRegular r:id="rId1" w:fontKey="'+k[0]+'"/><w:embedBold r:id="rId2" w:fontKey="'+k[1]+'"/></w:font></w:fonts>'},
+{path:'word/settings.xml',data:X+'<w:settings '+W+'><w:displayBackgroundShape/><w:embedTrueTypeFonts/><w:saveSubsetFonts/><w:evenAndOddHeaders w:val="false"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'}
+];
+}
+/* Contacto del formato ATS: los mismos renglones que se ven en la Vista Previa, así Word no parte una dirección al medio */
+function atsContactRows(items){
+const els=[...document.querySelectorAll('#cv-paper .ats-contact .contact-row')],rows=[];
+if(els.length!==items.length)return [items];
+els.forEach((el,i)=>{if(!i||Math.abs(el.offsetTop-els[i-1].offsetTop)>4)rows.push([]);rows[rows.length-1].push(items[i]);});
+return rows;
+}
 async function exportDOCX(){
 await loadLib('docx');
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
@@ -2657,9 +2703,14 @@ const LW=3300,RW=10206-LW,TABW=(two?RW:10206)-(two?320:0);
 const R=(text,o)=>new D.TextRun(Object.assign({text:String(text)},o||{}));
 const P=(children,o)=>new D.Paragraph(Object.assign({children:children},o||{}));
 const sp=(b,a)=>({before:b||0,after:a||0,line:LINE});
+/* ATS: el mismo alto de renglón que la Vista Previa (tamaño en em × interlineado; 1 px = 15 twips), para que ocupe las mismas hojas que el PDF.
+   «Al menos»: si después se agranda la letra en Word, el renglón crece */
+const asp=(b,a,em,lh)=>({before:b,after:a,line:Math.floor(cvState.fontSize*em*lh*15),lineRule:D.LineRuleType.AT_LEAST});
+/* ATS: tamaño de la Vista Previa. Word solo admite medios puntos: si redondea para arriba, se juntan apenas las letras para que los renglones corten donde los corta el PDF */
+const asz=em=>{const px=cvState.fontSize*em,hp=Math.round(px*1.5),d=Math.round((hp/2-px*.75)*10.6);return d>0?{size:hp,characterSpacing:-d}:{size:hp};};
 const title=(key,def)=>txt2(secTitle(key,def));
 const txt2=s=>txtDecode(s);
-const heading=(key,def)=>P([R(title(key,def).toUpperCase(),{bold:true,color:hx(pal.primary),size:Math.round(B*1.05)})],{spacing:{before:GAP,after:70,line:LINE},keepNext:true,border:{bottom:{style:D.BorderStyle.SINGLE,size:6,color:hx(pal.border),space:2}}});
+const heading=(key,def,first)=>P([R(title(key,def).toUpperCase(),{bold:true,color:hx(pal.primary),size:Math.round(B*1.05)})],{spacing:ats?asp(first?200:GAP,90,1.05,cvState.lineHeight):{before:GAP,after:70,line:LINE},keepNext:true,border:{bottom:{style:D.BorderStyle.SINGLE,size:6,color:hx(pal.border),space:2}}});
 const tabs=w=>[{type:D.TabStopType.RIGHT,position:w}];
 const gray='64748B',dark='1F2937';
 const SEPR=sz=>R(' | ',{size:sz,color:'94A3B8'});
@@ -2673,17 +2724,18 @@ const items=cvState.contactItems.filter(it=>cvState.showCuil||it.type!=='cuil');
 if(!items.length)return [];
 return [heading('contact',SEC.contact)].concat(items.map(it=>P([R(txtDecode(it.value).replace(/\n+/g,' '),{size:Math.round(B*0.92),color:dark,bold:it.type==='cuil'})],{spacing:sp(0,50)})));
 },
-skillsHard:()=>cvState.skillsHard.length?[heading('skillsHard',SEC.skillsHard)].concat(ats?[P([R(cvState.skillsHard.map(x=>txtDecode(x)).join(', '),{size:Math.round(B*0.9),color:dark})],{spacing:sp(0,40)})]:cvState.skillsHard.map(s=>P([R('▪  '+txtDecode(s),{size:Math.round(B*0.92),color:dark})],{spacing:sp(0,40)}))):[],
-skillsSoft:()=>cvState.skillsSoft.length?[heading('skillsSoft',SEC.skillsSoft)].concat(ats?[P([R(cvState.skillsSoft.map(x=>txtDecode(x)).join(', '),{size:Math.round(B*0.9),color:dark})],{spacing:sp(0,40)})]:cvState.skillsSoft.map(s=>P([R('•  '+txtDecode(s),{size:Math.round(B*0.9),color:dark})],{spacing:sp(0,40)}))):[],
-languages:()=>cvState.languages.length?[heading('languages',SEC.languages)].concat(ats?[P([].concat(...cvState.languages.map((l,i)=>(i?[SEPR(Math.round(B*0.9))]:[]).concat([R(txtDecode(l.name),{bold:true,size:Math.round(B*0.9),color:dark}),R(': '+txtDecode(l.level),{size:Math.round(B*0.9),color:gray})]))),{spacing:sp(0,40)})]:cvState.languages.map(l=>P([R(txtDecode(l.name),{bold:true,size:Math.round(B*0.9),color:dark}),R(': '+txtDecode(l.level),{size:Math.round(B*0.9),color:gray})],{spacing:sp(0,40)}))):[],
-profile:()=>cvState.profileSummary?[heading('profile',SEC.profile),P([R(txtDecode(cvState.profileSummary),{size:Math.round(B*0.92),color:'334155'})],{alignment:ats?D.AlignmentType.LEFT:D.AlignmentType.JUSTIFIED,spacing:sp(0,60)})]:[],
+skillsHard:()=>cvState.skillsHard.length?[heading('skillsHard',SEC.skillsHard)].concat(ats?[P([R(cvState.skillsHard.map(x=>txtDecode(x)).join(', '),{...asz(.9),color:dark})],{keepLines:true,spacing:asp(0,0,.9,1.625)})]:cvState.skillsHard.map(s=>P([R('▪  '+txtDecode(s),{size:Math.round(B*0.92),color:dark})],{spacing:sp(0,40)}))):[],
+skillsSoft:()=>cvState.skillsSoft.length?[heading('skillsSoft',SEC.skillsSoft)].concat(ats?[P([R(cvState.skillsSoft.map(x=>txtDecode(x)).join(', '),{...asz(.9),color:dark})],{keepLines:true,spacing:asp(0,0,.9,1.625)})]:cvState.skillsSoft.map(s=>P([R('•  '+txtDecode(s),{size:Math.round(B*0.9),color:dark})],{spacing:sp(0,40)}))):[],
+languages:()=>cvState.languages.length?[heading('languages',SEC.languages)].concat(ats?[P([].concat(...cvState.languages.map((l,i)=>(i?[SEPR(Math.round(B*0.9))]:[]).concat([R(txtDecode(l.name),{bold:true,...asz(.9),color:dark}),R(': '+txtDecode(l.level),{...asz(.9),color:gray})]))),{keepLines:true,spacing:asp(0,0,.9,1.625)})]:cvState.languages.map(l=>P([R(txtDecode(l.name),{bold:true,size:Math.round(B*0.9),color:dark}),R(': '+txtDecode(l.level),{size:Math.round(B*0.9),color:gray})],{spacing:sp(0,40)}))):[],
+profile:()=>cvState.profileSummary?[heading('profile',SEC.profile,true),P([R(txtDecode(cvState.profileSummary),{...(ats?asz(.92):{size:Math.round(B*0.92)}),color:'334155'})],{alignment:ats?D.AlignmentType.LEFT:D.AlignmentType.JUSTIFIED,spacing:ats?asp(0,0,.92,1.625):sp(0,60)})]:[],
 experience:()=>{
 if(!cvState.experience.length)return [];
 const out=[heading('experience',SEC.experience)];
 cvState.experience.forEach((e,i)=>{
-if(ats){const z=Math.round(B*0.92);out.push(P([R(txtDecode(e.role),{bold:true,size:Math.round(B*0.98),color:'1E293B'}),SEPR(z),R(txtDecode(e.company),{size:z,color:hx(pal.primary)}),SEPR(z),R(txtDecode(e.location),{size:Math.round(B*0.88),color:gray}),SEPR(z),R(txtDecode(e.period),{bold:true,size:Math.round(B*0.88),color:gray})],{keepNext:true,spacing:sp(i?120:40,40)}));}else{out.push(P([R(txtDecode(e.role),{bold:true,size:Math.round(B*0.98),color:'1E293B'}),R('\t'+txtDecode(e.period),{bold:true,size:Math.round(B*0.82),color:gray})],{tabStops:tabs(TABW),keepNext:true,spacing:sp(i?120:40,0)}));
+if(ats){const z=asz(.95);out.push(P([R(txtDecode(e.role),{bold:true,...z,color:'1E293B'}),SEPR(z.size),R(txtDecode(e.company),{...z,color:hx(pal.primary)}),SEPR(z.size),R(txtDecode(e.location),{...z,color:gray}),SEPR(z.size),R(txtDecode(e.period),{bold:true,...z,color:gray})],{keepNext:true,keepLines:true,spacing:asp(i?150:0,40,.95,1.375)}));}else{out.push(P([R(txtDecode(e.role),{bold:true,size:Math.round(B*0.98),color:'1E293B'}),R('\t'+txtDecode(e.period),{bold:true,size:Math.round(B*0.82),color:gray})],{tabStops:tabs(TABW),keepNext:true,spacing:sp(i?120:40,0)}));
 out.push(P([R(txtDecode(e.company),{bold:true,size:Math.round(B*0.88),color:hx(pal.primary)}),R('\t'+txtDecode(e.location),{size:Math.round(B*0.84),color:'94A3B8'})],{tabStops:tabs(TABW),keepNext:true,spacing:sp(0,40)}));}
-htmlLines(e.description).forEach(l=>out.push(P([R(l,{size:Math.round(B*0.9),color:'475569'})],{spacing:sp(0,20),indent:l.startsWith('•')?{left:200,hanging:200}:undefined})));
+/* ATS: cada puesto queda entero en la misma hoja, como en el PDF */
+htmlLines(e.description).forEach((l,k,all)=>out.push(P([R(l,{...(ats?asz(.9):{size:Math.round(B*0.9)}),color:'475569'})],Object.assign({spacing:ats?asp(0,0,.9,1.375):sp(0,20),indent:l.startsWith('•')?{left:200,hanging:200}:undefined},ats?{keepLines:true,keepNext:k<all.length-1}:{}))));
 });
 return out;
 },
@@ -2691,18 +2743,19 @@ education:()=>{
 if(!cvState.education.length)return [];
 const out=[heading('education',SEC.education)];
 cvState.education.forEach((e,i)=>{
-if(ats){const z=Math.round(B*0.9);out.push(P([R(txtDecode(e.degree),{bold:true,size:Math.round(B*0.95),color:'1E293B'}),SEPR(z),R(txtDecode(e.institution),{size:z,color:'475569'}),SEPR(z),R(txtDecode(e.period),{bold:true,size:Math.round(B*0.86),color:gray}),SEPR(z),R(txtDecode(e.status),{size:Math.round(B*0.86),color:gray})],{spacing:sp(i?100:40,30)}));}else{out.push(P([R(txtDecode(e.degree),{bold:true,size:Math.round(B*0.95),color:'1E293B'}),R('\t'+txtDecode(e.period),{bold:true,size:Math.round(B*0.82),color:gray})],{tabStops:tabs(TABW),keepNext:true,spacing:sp(i?100:40,0)}));
+if(ats){const z=asz(.92);out.push(P([R(txtDecode(e.degree),{bold:true,...z,color:'1E293B'}),SEPR(z.size),R(txtDecode(e.institution),{...z,color:'475569'}),SEPR(z.size),R(txtDecode(e.period),{bold:true,...z,color:gray}),SEPR(z.size),R(txtDecode(e.status),{...z,color:gray})],{keepLines:true,spacing:asp(i?100:0,0,.92,1.375)}));}else{out.push(P([R(txtDecode(e.degree),{bold:true,size:Math.round(B*0.95),color:'1E293B'}),R('\t'+txtDecode(e.period),{bold:true,size:Math.round(B*0.82),color:gray})],{tabStops:tabs(TABW),keepNext:true,spacing:sp(i?100:40,0)}));
 out.push(P([R(txtDecode(e.institution),{size:Math.round(B*0.88),color:'475569'}),R('\t'+txtDecode(e.status),{size:Math.round(B*0.84),color:gray})],{tabStops:tabs(TABW),spacing:sp(0,30)}));}
 });
 return out;
 },
 courses:()=>{
 if(!cvState.courses.length)return [];
-if(ats)return [heading('courses',SEC.courses)].concat(cvState.courses.map(c=>{const z=Math.round(B*0.88);return P([R(txtDecode(c.title),{bold:true,size:z,color:'1E293B'}),SEPR(z),R(txtDecode(c.institution),{size:z,color:'475569'}),SEPR(z),R(txtDecode(c.year),{size:Math.round(B*0.84),color:gray})],{spacing:sp(0,50)});}));
+if(ats)return [heading('courses',SEC.courses)].concat(cvState.courses.map((c,i)=>{const z=asz(.88);return P([R(txtDecode(c.title),{bold:true,...z,color:'1E293B'}),SEPR(z.size),R(txtDecode(c.institution),{...z,color:'475569'}),SEPR(z.size),R(txtDecode(c.year),{...z,color:gray})],{keepLines:true,spacing:asp(i?80:0,0,.88,cvState.lineHeight)});}));
 return [heading('courses',SEC.courses)].concat(cvState.courses.map(c=>P([R(txtDecode(c.title),{bold:true,size:Math.round(B*0.88),color:'1E293B'}),R(' – '+txtDecode(c.institution),{size:Math.round(B*0.88),color:'475569'}),R('\t'+txtDecode(c.year),{size:Math.round(B*0.82),color:gray})],{tabStops:tabs(TABW),spacing:sp(0,50)})));
 },
 references:()=>{
 if(!cvState.references.length)return [];
+if(ats)return [heading('references',SEC.references)].concat(cvState.references.map((r,i)=>{const z=asz(.88);return P([R(txtDecode(r.name),{bold:true,...z,color:'1E293B'}),R(' – '+txtDecode(r.title),{...z,color:'475569'}),R(' – '+txtDecode(r.contact),{...z,color:gray})],{keepLines:true,spacing:asp(i?80:0,0,.88,cvState.lineHeight)});}));
 const out=[heading('references',SEC.references)];
 cvState.references.forEach(r=>{
 out.push(P([R(txtDecode(r.name),{bold:true,size:Math.round(B*0.9),color:'1E293B'})],{keepNext:true,spacing:sp(60,0)}));
@@ -2713,9 +2766,10 @@ return out;
 }
 };
 const build=keys=>[].concat(...keys.filter(show).map(k=>blocks[k]()));
+const titleRuns=()=>txtDecode(cvState.jobTitle).split(/\r?\n/).map((l,i)=>R(l,Object.assign({bold:true,...(ats?asz(1.1):{size:Math.round(B*1.1)}),color:'334155'},i?{break:1}:{})));
 const nameBlock=[
 P([R(txtDecode(cvState.fullName),{bold:true,size:Math.round(B*1.85),color:hx(pal.primary)})],{spacing:{before:0,after:0,line:LINE}}),
-P(txtDecode(cvState.jobTitle).split(/\r?\n/).map((l,i)=>R(l,Object.assign({bold:true,size:Math.round(B*1.1),color:'334155'},i?{break:1}:{}))),{spacing:{before:0,after:100,line:LINE},border:{bottom:{style:D.BorderStyle.SINGLE,size:12,color:hx(pal.primary),space:4}}})
+P(titleRuns(),{spacing:{before:0,after:100,line:LINE},border:{bottom:{style:D.BorderStyle.SINGLE,size:12,color:hx(pal.primary),space:4}}})
 ];
 const order=cvState.sectionOrder;
 let children;
@@ -2737,18 +2791,25 @@ new D.TableCell({width:{size:RW,type:D.WidthType.DXA},borders:nb,margins:{top:60
 ]})]
 }),P([])];
 }else{
-const contact=cvState.contactItems.filter(it=>(cvState.showCuil||it.type!=='cuil')&&(ats?it.type!=='birth':ctype(it).one)).map(it=>txtDecode(it.value).replace(/\n+/g,' ')).join(ats?' | ':'   |   ');
-const head=photoPara.concat(nameBlock);
-if(contact)head.push(P([R(contact,{size:Math.round(B*0.85),color:'475569'})],{spacing:sp(40,40)}));
+const contact=cvState.contactItems.filter(it=>(cvState.showCuil||it.type!=='cuil')&&(ats?it.type!=='birth':ctype(it).one)).map(it=>txtDecode(it.value).replace(/\n+/g,' '));
+let head=photoPara.concat(nameBlock);
+if(ats){
+/* Encabezado como en el PDF: nombre, titular y contacto, con la línea debajo */
+const rule={bottom:{style:D.BorderStyle.SINGLE,size:12,color:hx(pal.primary),space:6}};
+head=[P([R(txtDecode(cvState.fullName),{bold:true,size:Math.round(B*1.85),color:hx(pal.primary)})],{spacing:asp(0,0,1.9,1.25)}),
+P(titleRuns(),{spacing:asp(0,contact.length?60:0,1.1,cvState.lineHeight),border:contact.length?undefined:rule})];
+if(contact.length)head.push(P(atsContactRows(contact).map((r,i)=>R(r.join(' | '),Object.assign({...asz(.88),color:'475569'},i?{break:1}:{}))),{spacing:asp(0,0,.88,1.625),border:rule}));
+}else if(contact.length)head.push(P([R(contact.join('   |   '),{size:Math.round(B*0.85),color:'475569'})],{spacing:sp(40,40)}));
 const keys=['profile'].concat(order.filter(k=>k!=='contact'&&(k!=='skillsSoft'||cvState.showSoftInOneCol||cvState.layout==='ats')));
 children=head.concat(build(keys));
 }
+const fonts=ats?await docxFonts(font):null;
 const docu=new D.Document({
-creator:txtDecode(cvState.fullName),title:'CV - '+txtDecode(cvState.fullName),
+creator:txtDecode(cvState.fullName),lastModifiedBy:txtDecode(cvState.fullName),title:'CV - '+txtDecode(cvState.fullName),fonts:fonts||[],
 styles:{default:{document:{run:{font:font,size:B,color:dark}}}},
 sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:680,bottom:680,left:850,right:850}}},children:children}]
 });
-const blob=await D.Packer.toBlob(docu);
+const blob=await D.Packer.toBlob(docu,undefined,fonts?docxFontParts(docu,font):[]);
 return {blob:blob,name:cvFileName('docx')};
 }
 
