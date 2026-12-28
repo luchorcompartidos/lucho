@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada versión está en las Releases de GitHub.
 
+- v0.24.2 2026-12-28 — Formato ATS: titular sin «|» (varios puestos se separan con «/» y ninguno se parte) y un dato de contacto por renglón, igual en PDF y Word; el botón de borrar un contacto ya no tapa el titular. Importar PDF: lee bien un titular con «|» y, en CV de 2 o más hojas, no repite la barra lateral ni pierde puestos.
 - v0.24.1 2026-12-28 — Formato ATS: las fechas ya no se parten en dos renglones y el Word ocupa las mismas hojas que el PDF, con la fuente del CV incrustada.
 - v0.24.0 2026-12-12 — Bloque de versión nuevo (`plantilla/version-bloque.html`) en los 4 HTML: recarga sola al abrir si llegó una copia vieja (8 s, sin tocar, una vez por versión), texto de web instalada y consulta cada 30 min. Migrado a CLAUDE.md.
 - v0.23.2 2026-12-09 — Guardar CV baja además un .zip con el PDF/.docx + _DatosCV.json + _ConfiguracionCV.json.

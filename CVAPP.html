@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.24.1">
+<meta name="app-version" content="v0.24.2">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -78,7 +78,8 @@ html,body{background:#fff!important;color:#000!important;margin:0!important;padd
 #slider-font-size::-moz-range-thumb,#slider-line-height::-moz-range-thumb,#slider-section-gap::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--thumb);border:0;cursor:pointer}
 #cv-paper,#cv-paper *{transition:none!important}
 #print-pages{display:none}
-.ats-contact .contact-row .row-actions{left:50%;top:auto;bottom:100%;transform:translateX(-50%);margin:0!important;padding:2px 6px;background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:30}
+/* mientras se edita, el titular es texto corrido (con bloques, Inicio y Fin no salen del puesto) */
+.ats-title:focus [data-job]{display:inline}
 .ats-inline{position:relative}
 .ats-inline>.row-actions{position:absolute!important;left:50%;bottom:100%;transform:translateX(-50%);margin:0!important;padding:2px 6px;background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3);display:flex;gap:6px;z-index:30;white-space:nowrap}
 .ats-inline .skill-grip{position:static;transform:none;margin:0 2px 0 0}
@@ -166,7 +167,7 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 <span>1 Col. ATS</span>
 </button>
 </div>
-<p class="text-[11px] text-slate-500 leading-snug">ATS: una sola columna, sin foto ni íconos, contacto en una línea y habilidades como texto separado por comas, para que los filtros de selección lo lean en orden. Cargo, empresa, lugar y fechas van en una sola línea; el CUIL queda oculto al activar este modo (podés volver a mostrarlo con su interruptor).</p>
+<p class="text-[11px] text-slate-500 leading-snug">ATS: una sola columna, sin foto ni íconos, cada dato de contacto en su línea y habilidades como texto separado por comas, para que los filtros de selección lo lean en orden. Si el titular lleva varios puestos separados con «|», acá se muestran con «/», así ninguno se confunde con un dato de contacto. Cargo, empresa, lugar y fechas van en una sola línea; el CUIL queda oculto al activar este modo (podés volver a mostrarlo con su interruptor).</p>
 <button onclick="convertDatesNumeric()" class="w-full px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs flex items-center justify-center gap-2 transition"><i class="fa-solid fa-calendar-days"></i><span>Convertir fechas a MM/AAAA</span></button>
 </div>
 
@@ -685,9 +686,27 @@ ${cvState.references.map((ref)=>`
 /* ===== Layout ATS: una sola columna, sin foto ni íconos, orden de lectura = orden del documento ===== */
 /* El <wbr> deja cortar el renglón después del «|»; sin él, el final de la fecha quedaba pegado al dato siguiente y se partía al medio */
 function atsSep(){return '<span class="mx-1.5 text-slate-400">|</span><wbr>';}
+/* Contacto: un dato por renglón y sin separadores, así un lector de CV no los mezcla entre sí ni con el titular */
 function atsContact(){
-const items=contactVisible().filter(it=>it.type!=='birth');
-return items.map((it,i)=>(i?atsSep():'')+`<span class="row-item contact-row relative inline-flex items-center"><span data-ct="${it.type}" contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)" style="white-space:pre-line">${escHtml(it.value)}</span>${contactActions(it)}</span>`).join('');
+return contactVisible().filter(it=>it.type!=='birth').map(it=>`<div class="row-item contact-row relative w-fit max-w-full"><span data-ct="${it.type}" contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)" style="white-space:pre-line">${escHtml(it.value)}</span>${contactActions(it)}</div>`).join('');
+}
+/* Titular del formato ATS: los puestos separados con «|» se muestran con «/», porque el «|» es el separador típico del contacto y un lector de CV
+   podría tomar un puesto por uno de esos datos. En los datos queda el «|» que se escribió (lo usan los otros formatos).
+   Cada puesto va entero: si no entra en el renglón, pasa al siguiente. */
+const atsTitleParts=t=>String(t==null?'':t).split(/\r\n?|\n/).map(l=>l.split('|').map(x=>x.trim()).filter(Boolean));
+function atsTitle(t){
+return atsTitleParts(t).map(a=>a.length<2?a.join(''):a.map((x,i)=>'<span class="inline-block" data-job>'+x+(i<a.length-1?'<span data-sep> /</span>':'')+'</span>').join(' ')).join('<br>');
+}
+/* Lee el titular editado: las barras que puso la app vuelven a ser «|»; las que escribió la persona quedan como están */
+function atsTitleRead(el){
+const sep=[],w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n=0;
+while(w.nextNode()){const s=!!w.currentNode.parentElement.closest('[data-sep]');(w.currentNode.data.match(/\//g)||[]).forEach((_,i)=>sep.push(s&&!i));}
+return el.innerText.replace(/\//g,()=>sep[n++]?'|':'/').replace(/[^\S\n]*\n[^\S\n]*/g,'\n').trimEnd();
+}
+function saveAtsTitle(el){
+const t=atsTitleRead(el),norm=v=>atsTitleParts(v).map(a=>a.join(' | ')).join('\n');
+if(norm(t)!==norm(cvState.jobTitle))cvState.jobTitle=t;
+if(document.activeElement!==el)el.innerHTML=atsTitle(cvState.jobTitle);
 }
 function atsInline(arr,type){
 const hard=type==='hard';
@@ -786,8 +805,8 @@ return `
 <div class="max-w-full">
 <div class="border-b-2 border-[var(--cv-primary-color)] pb-2 mb-4">
 <h1 contenteditable="true" onblur="cvState.fullName = this.innerText" class="text-[1.9em] font-bold text-[var(--cv-primary-color)] leading-tight">${cvState.fullName}</h1>
-<h2 contenteditable="true" onblur="cvState.jobTitle = this.innerText.trimEnd()" class="text-[1.1em] font-semibold text-slate-800">${nl2br(cvState.jobTitle)}</h2>
-${contact?`<div class="ats-contact text-[0.88em] text-slate-700 mt-1.5 leading-relaxed">${contact}</div>`:''}
+<h2 contenteditable="true" onblur="saveAtsTitle(this)" class="ats-title text-[1.1em] font-semibold text-slate-800">${atsTitle(cvState.jobTitle)}</h2>
+${contact?`<div class="ats-contact text-[0.88em] text-slate-700 mt-1.5 leading-snug">${contact}</div>`:''}
 </div>
 <div class="cv-section-gap page-break-inside-avoid">
 <h3 class="${H}" data-sec="profile">${secInner('profile','','Perfil Profesional')}</h3>
@@ -1892,7 +1911,9 @@ checkPageOverflow();
    y el texto de la página 2 respeta el margen superior de 12 mm. */
 function ghostNoPrint(root){root.querySelectorAll('.no-print').forEach(e=>{e.classList.remove('no-print');e.classList.add('ghost');});}
 function buildPrint(){
-const paper=document.getElementById('cv-paper');
+const paper=document.getElementById('cv-paper'),foco=document.activeElement;
+/* Ctrl+P sin salir del titular ATS: se guarda lo escrito, para que no se imprima un «|» */
+if(foco&&foco.classList.contains('ats-title'))foco.blur();
 if(paper.getBoundingClientRect().height>0)paginate();
 const n=paper.classList.contains('paged')?(parseInt(paper.style.getPropertyValue('--cv-pages'))||1):1;
 const old=document.getElementById('print-pages');if(old)old.remove();
@@ -2684,11 +2705,18 @@ return [
 {path:'word/settings.xml',data:X+'<w:settings '+W+'><w:displayBackgroundShape/><w:embedTrueTypeFonts/><w:saveSubsetFonts/><w:evenAndOddHeaders w:val="false"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'}
 ];
 }
-/* Contacto del formato ATS: los mismos renglones que se ven en la Vista Previa, así Word no parte una dirección al medio */
-function atsContactRows(items){
-const els=[...document.querySelectorAll('#cv-paper .ats-contact .contact-row')],rows=[];
-if(els.length!==items.length)return [items];
-els.forEach((el,i)=>{if(!i||Math.abs(el.offsetTop-els[i-1].offsetTop)>4)rows.push([]);rows[rows.length-1].push(items[i]);});
+/* Titular del formato ATS: los mismos renglones que se ven en la Vista Previa, así Word tampoco parte un puesto al medio */
+function atsTitleRows(t){
+const els=[...document.querySelectorAll('#cv-paper .ats-title [data-job]')],rows=[];let k=0;
+atsTitleParts(t).forEach(a=>{
+let row='',y0=0;
+a.forEach((x,i)=>{
+const el=a.length>1?els[k++]:null,y=el?el.offsetTop:0;
+if(i&&Math.abs(y-y0)>4){rows.push(row+' / ');row=x;}else row+=(i?' / ':'')+x;
+y0=y;
+});
+rows.push(row);
+});
 return rows;
 }
 async function exportDOCX(){
@@ -2766,7 +2794,7 @@ return out;
 }
 };
 const build=keys=>[].concat(...keys.filter(show).map(k=>blocks[k]()));
-const titleRuns=()=>txtDecode(cvState.jobTitle).split(/\r?\n/).map((l,i)=>R(l,Object.assign({bold:true,...(ats?asz(1.1):{size:Math.round(B*1.1)}),color:'334155'},i?{break:1}:{})));
+const titleRuns=()=>(ats?atsTitleRows(txtDecode(cvState.jobTitle)):txtDecode(cvState.jobTitle).split(/\r?\n/)).map((l,i)=>R(l,Object.assign({bold:true,...(ats?asz(1.1):{size:Math.round(B*1.1)}),color:'334155'},i?{break:1}:{})));
 const nameBlock=[
 P([R(txtDecode(cvState.fullName),{bold:true,size:Math.round(B*1.85),color:hx(pal.primary)})],{spacing:{before:0,after:0,line:LINE}}),
 P(titleRuns(),{spacing:{before:0,after:100,line:LINE},border:{bottom:{style:D.BorderStyle.SINGLE,size:12,color:hx(pal.primary),space:4}}})
@@ -2798,7 +2826,7 @@ if(ats){
 const rule={bottom:{style:D.BorderStyle.SINGLE,size:12,color:hx(pal.primary),space:6}};
 head=[P([R(txtDecode(cvState.fullName),{bold:true,size:Math.round(B*1.85),color:hx(pal.primary)})],{spacing:asp(0,0,1.9,1.25)}),
 P(titleRuns(),{spacing:asp(0,contact.length?60:0,1.1,cvState.lineHeight),border:contact.length?undefined:rule})];
-if(contact.length)head.push(P(atsContactRows(contact).map((r,i)=>R(r.join(' | '),Object.assign({...asz(.88),color:'475569'},i?{break:1}:{}))),{spacing:asp(0,0,.88,1.625),border:rule}));
+contact.forEach((c,i)=>head.push(P([R(c,{...asz(.88),color:'475569'})],{spacing:asp(0,0,.88,1.375),border:i<contact.length-1?undefined:rule})));
 }else if(contact.length)head.push(P([R(contact.join('   |   '),{size:Math.round(B*0.85),color:'475569'})],{spacing:sp(40,40)}));
 const keys=['profile'].concat(order.filter(k=>k!=='contact'&&(k!=='skillsSoft'||cvState.showSoftInOneCol||cvState.layout==='ats')));
 children=head.concat(build(keys));
@@ -2917,6 +2945,9 @@ const PDF_DEF_TITLES={contact:['Contacto'],skillsHard:['Habilidades Técnicas'],
 const PDF_MON='ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|sep(?:tiembre)?|set(?:iembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?|jan(?:uary)?|apr(?:il)?|aug(?:ust)?|dec(?:ember)?|january|february|march|june|july|september|october|november';
 const PDF_D1='(?:(?:'+PDF_MON+')\\.?\\s+(?:de\\s+|del\\s+)?|\\d{1,2}\\s*[\\/.-]\\s*)?(?:19|20)\\d{2}';
 const PDF_PERIOD=new RegExp('('+PDF_D1+')(?:\\s*(?:-|–|—|a|al|hasta|to)\\s*('+PDF_D1+'|actualidad|la actualidad|presente|actual|hoy|la fecha|en curso|current|present))?','i');
+const PDF_PLACE=/argentina|buenos aires|\bcaba\b|c[oó]rdoba|rosario|mendoza|santa fe|la plata|provincia/i;
+/* Numeración de hojas: no es contenido del CV */
+const PDF_PAGENO=/^(?:cv de \d+ p[áa]ginas|p[áa]g(?:ina|\.)?\s*\d+(?:\s*(?:de|\/)\s*\d+)?)$/i;
 const PDF_BUL=/^\s*[•●▪■◦○‣∙·\-–*➢➤►✓✔]\s*/;
 const pdfClean=s=>String(s||'').replace(/[\uE000-\uF8FF\u200B-\u200D\uFEFF\u2600-\u27BF]|[\uD800-\uDBFF][\uDC00-\uDFFF]/g,'').replace(/\s+/g,' ').trim();
 const pdfNorm=s=>pdfClean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036F]/g,'').replace(/[:.\s]+$/,'').replace(/^[^a-z0-9]+/,'');
@@ -2983,26 +3014,55 @@ out.getContext('2d').drawImage(cv,(best.width-m)/2,(best.height-m)/2,m,m,0,0,S,S
 return out.toDataURL('image/jpeg',0.9);
 }catch(e){console.warn('foto',e);return null;}
 }
+/* Los PDF de «Imprimir» de Chrome traen etiquetas: H1 es el nombre, H2 el titular y H3 los títulos de sección. Devuelve la etiqueta de cada bloque de texto de la hoja */
+async function pdfHeadTags(page){
+const m=new Map();
+const walk=(n,r)=>{if(!n)return;if(n.type==='content'){if(r)m.set(n.id,r);return;}const k=/^H[1-6]$/.test(n.role)?n.role:r;(n.children||[]).forEach(c=>walk(c,k));};
+try{walk(await page.getStructTree(),null);}catch(e){console.warn('etiquetas',e);}
+return m;
+}
+/* Renglones del titular: si lo que sigue no entraba en el renglón, el corte fue automático (se une con espacio); si entraba, lo puso la persona (se conserva) */
+function pdfJoinTitle(L,right){
+return L.reduce((t,l,i)=>{
+if(!i)return l.flat;
+const a=L[i-1],last=a.segs[a.segs.length-1],sep=(a.flat.match(/[|\/]$/)||[''])[0],unit=sep?l.flat.split(sep)[0]+sep:l.flat.split(' ')[0];
+const w=(l.segs[l.segs.length-1].x1-l.x)/Math.max(1,l.flat.length)*(unit.length+1);
+return t+(last.x1+w<right-2?'\n':' ')+l.flat;
+},'');
+}
+/* CV de 2 columnas con más de una hoja: cada columna se lee de corrido. Si no, lo que sigue a la derecha en la hoja 2 quedaba dentro de la última sección de la izquierda */
+function pdfFlow(lines){
+if(!lines.twoCol||lines.some(l=>l.p>1&&!l.c))return lines.slice();
+return [0,1,2].reduce((r,c)=>r.concat(lines.filter(l=>l.c===c)),[]);
+}
 async function pdfParseGeneric(lib,pdf,full){
 const NP=Math.min(pdf.numPages,6),items=[],famCount={},notes=[];
 let photo=null,pageW=595;
 for(let p=1;p<=NP;p++){
 const page=await pdf.getPage(p);
 const vp=page.getViewport({scale:1});pageW=vp.width;
-const tc=await page.getTextContent();
+const tc=await page.getTextContent({includeMarkedContent:true}),tags=p===1?await pdfHeadTags(page):new Map(),mc=[];
+let copia=false;
 try{await page.getOperatorList();}catch(e){}
 const sc=2,cvp=page.getViewport({scale:sc});
 const cv=document.createElement('canvas');cv.width=Math.ceil(cvp.width);cv.height=Math.ceil(cvp.height);
 try{await page.render({canvasContext:cv.getContext('2d'),canvas:cv,viewport:cvp}).promise;}catch(e){console.warn(e);}
 tc.items.forEach(it=>{
-if(!it.str||!pdfClean(it.str))return;
+if(it.type){if(it.type==='endMarkedContent')mc.pop();else mc.push(it.id);return;}
+if(copia||!it.str||!pdfClean(it.str))return;
 const t=it.transform,size=Math.hypot(t[2],t[3])||Math.hypot(t[0],t[1]);
 if(size<3)return;
+/* En 2 columnas, CVAPP copia la barra lateral en cada hoja: va al final del contenido y empieza con el nombre y «(cont.) [Página 2 de 3]». No se lee otra vez */
+if(p>1&&/^\s*\(cont\.\)/.test(it.str)){
+const y=vp.height-t[5],nom=i=>i&&i.p===p&&Math.abs(i.size/size-1.15)<0.06&&i.y<y&&y-i.y<size*7;
+while(nom(items[items.length-1]))items.pop();
+copia=true;return;
+}
 let f=null;try{if(page.commonObjs.has(it.fontName))f=page.commonObjs.get(it.fontName);}catch(e){}
 const nm=String((f&&f.name)||'')+' '+String((tc.styles[it.fontName]||{}).fontFamily||'');
 const o={p:p,str:it.str,x:t[4],y:vp.height-t[5],w:it.width||size*it.str.length*0.5,size:size,
 nameBold:/bold|black|heavy|semibold|demi|extrab|ultrab|\-sb\b|\-bd\b/i.test(nm)||!!(f&&(f.bold||f.black)),
-italic:/italic|oblique/i.test(nm)||!!(f&&f.italic),fname:nm};
+italic:/italic|oblique/i.test(nm)||!!(f&&f.italic),fname:nm,tag:tags.get(mc.slice().reverse().find(id=>tags.has(id)))};
 const s=pdfSampleColor(cv,sc,o);if(s){o.col=s.col;o.bg=s.bg;o.ink=s.ink;}
 const fam=Object.keys(CVX_FONTS).find(k=>nm.replace(/\s+/g,'').toLowerCase().includes(k.replace(/\s+/g,'').toLowerCase()));
 if(fam)famCount[fam]=(famCount[fam]||0)+it.str.length;
@@ -3036,11 +3096,17 @@ const cross=its.filter(i=>i.x<x&&i.x+i.w>x).length;
 if(cross<=Math.max(2,tot*0.04)){if(runStart<0)runStart=x;const run=x-runStart;if(run>bestRun){bestRun=run;split=runStart+run/2;}}
 else runStart=-1;
 }
-let groups=[its];
-if(split&&bestRun>=6){
-const L=its.filter(i=>i.x+i.w<=split+1),R=its.filter(i=>i.x>=split-1),M=its.filter(i=>!(i.x+i.w<=split+1)&&!(i.x>=split-1));
+let groups=[its],col=[0];
+/* cruza el corte · izquierda · derecha */
+const cut=x=>[its.filter(i=>!(i.x+i.w<=x+1)&&!(i.x>=x-1)),its.filter(i=>i.x+i.w<=x+1),its.filter(i=>i.x>=x-1)];
+const use=g=>{groups=g.filter(a=>a.length);col=[0,1,2].filter(k=>g[k].length);};
 const ln=a=>new Set(a.map(i=>Math.round(i.y/3))).size;
-if(ln(L)>=5&&ln(R)>=5){groups=[M,L,R].filter(g=>g.length);lines.twoCol=true;lines.split=split;}
+/* la última hoja puede tener pocos renglones de un lado: vale el corte de la primera */
+const prev=lines.twoCol&&cut(lines.split);
+if(prev&&prev[0].length<=Math.max(2,tot*0.04))use(prev);
+else if(split&&bestRun>=6){
+const g=cut(split);
+if(ln(g[1])>=5&&ln(g[2])>=5){use(g);lines.twoCol=true;lines.split=split;}
 }
 groups.forEach((g,gi)=>{
 const srt=g.slice().sort((a,b)=>a.y-b.y||a.x-b.x);
@@ -3061,31 +3127,38 @@ cur.text+=i.str;cur.x1=i.x+i.w;cur.bold=cur.bold&&i.bold;cur.boldAny=cur.boldAny
 prev=i;
 });
 segs.forEach(s=>{s.text=pdfClean(s.text);});
-const ss=segs.filter(s=>s.text);
+const ss=segs.filter(s=>s.text&&!PDF_PAGENO.test(s.text));
 if(!ss.length)return;
 const text=ss.map(s=>s.text).join('\t');
-lines.push({p:p,g:gi,y:l.y,x:ss[0].x,size:l.size,segs:ss,text:text,flat:ss.map(s=>s.text).join(' '),bold:ss.every(s=>s.bold),firstBold:ss[0].bold,startBold:!!(ss[0].parts.find(x=>pdfClean(x.t))||{}).b,col:ss[0].col,items:l.items});
+lines.push({p:p,g:gi,c:col[gi],y:l.y,x:ss[0].x,size:l.size,segs:ss,text:text,flat:ss.map(s=>s.text).join(' '),bold:ss.every(s=>s.bold),firstBold:ss[0].bold,startBold:!!(ss[0].parts.find(x=>pdfClean(x.t))||{}).b,col:ss[0].col,items:l.items});
 });
 });
 }
-{const d=pdfDeinterleave(lines);lines.length=0;d.forEach(x=>lines.push(x));}
+{const d=pdfDeinterleave(pdfFlow(lines));lines.length=0;d.forEach(x=>lines.push(x));}
 /* Nombre: el texto más grande de la primera página */
 const p1=lines.filter(l=>l.p===1);
 let nameL=null;p1.forEach(l=>{if(!pdfSecKey(l.flat)&&l.flat.length<70&&(!nameL||l.size>nameL.size+0.2))nameL=l;});
 const used=new Set();
 let fullName='',jobTitle='';
-if(nameL&&nameL.size>body*1.25){
+const right=Math.max(...p1.map(l=>l.segs[l.segs.length-1].x1));
+const byTag=t=>p1.filter(l=>l.items.every(i=>i.tag===t)).sort((a,b)=>a.y-b.y),h1=byTag('H1'),h2=byTag('H2');
+if(h1.length&&h1.length<3&&h2.length<7&&(h2.length?h2[0].y>h1[h1.length-1].y:byTag('H3').length)&&!h1.concat(h2).some(l=>pdfSecKey(l.flat))){
+/* Con etiquetas no hay nada que adivinar: el titular puede llevar «|» o cualquier texto, o faltar */
+h1.concat(h2).forEach(l=>used.add(l));
+fullName=h1.map(l=>l.flat).join(' ');jobTitle=pdfJoinTitle(h2,right);
+}else if(nameL&&nameL.size>body*1.25){
 fullName=nameL.flat;used.add(nameL);
 const sib=lines.filter(l=>l.p===1&&l.g===nameL.g&&l.y>nameL.y).sort((a,b)=>a.y-b.y);
 const jt=[];let lastY=nameL.y;
 for(const l of sib){
 if(pdfSecKey(l.flat)||l.y-lastY>Math.max(l.size,nameL.size)*2.6)break;
-if(/@|\+?\d[\d\s().-]{7,}|linkedin|github|http|www\.|\|/.test(l.flat))break;
-if(!(l.size>body*1.05||l.bold||(!jt.length&&l.flat.length<90&&l.segs.length===1)))break;
-jt.push(l.flat);used.add(l);lastY=l.y;
+if(/@|\+?\d[\d\s().-]{7,}|linkedin|github|http|www\./i.test(l.flat))break;
+/* El «|» no alcanza para decir que es contacto: decide el estilo (el titular va más grande o en negrita). Sin estilo propio, no puede nombrar un lugar ni combinar «|» con números */
+if(!(l.size>body*1.05||l.bold||(!jt.length&&l.flat.length<90&&l.segs.length===1&&!PDF_PLACE.test(l.flat)&&!/\|.*\d|\d.*\|/.test(l.flat))))break;
+jt.push(l);used.add(l);lastY=l.y;
 if(jt.length>=3)break;
 }
-jobTitle=jt.join('\n');
+jobTitle=pdfJoinTitle(jt,right);
 }
 /* Secciones */
 const secs=[];let cur={key:'_head',title:'',lines:[]};secs.push(cur);
@@ -3093,6 +3166,8 @@ const heads=[];
 lines.forEach(l=>{
 if(used.has(l))return;
 let k=pdfSecKey(l.flat);
+/* el final de un párrafo puede coincidir con un título (ej. un renglón que solo dice «capacitaciones.») */
+if(k&&!l.bold&&l.size<=body*1.05&&/^[a-záéíóúñ]|[.,;]$/.test(l.flat))k=null;
 const short=l.flat.length<=40&&l.flat.split(' ').length<=5&&!/\d|@|\|/.test(l.flat);
 const looksHead=short&&l.segs.length===1&&(l.flat===l.flat.toUpperCase()&&/[A-ZÁÉÍÓÚÑ]{3}/.test(l.flat))&&(l.bold||l.size>=body*1.04);
 if(!k&&looksHead){const t=pdfNorm(l.flat);const kw=PDF_SEC_KW.find(x=>x[1].test(t));k=kw?kw[0]:'_other';}
@@ -3361,9 +3436,12 @@ else if(/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)){type='email';v=t.replace(/^(e-?mail|c
 else if(/\b(cuil|cuit|dni)\b/i.test(t)||/\b\d{2}-\d{7,8}-\d\b/.test(t))type='cuil';
 else if(/nacimiento|\bnac\.|\(\d{1,2} años\)|^\d{1,2}\/\d{1,2}\/(19|20)\d{2}/i.test(t)){type='birth';v=t.replace(/^(fecha de )?nacimiento\s*:?\s*/i,'');}
 else if((t.match(/\d/g)||[]).length>=8&&/^[+\d\s().:\-a-záéíóúA-Z\/]*$/.test(t)){type='phone';v=t.replace(/^(tel[ée]fono|tel\.?|cel(ular)?\.?|whats?app|m[óo]vil)\s*:?\s*/i,'');}
-else if(/,/.test(t)||/argentina|buenos aires|caba|c[oó]rdoba|rosario|mendoza|santa fe|la plata|provincia/i.test(t)){type='location';v=t.replace(/^(direcci[oó]n|domicilio|ubicaci[oó]n)\s*:?\s*/i,'');}
+else if(/,/.test(t)||PDF_PLACE.test(t)){type='location';v=t.replace(/^(direcci[oó]n|domicilio|ubicaci[oó]n)\s*:?\s*/i,'');}
+const ant=out[out.length-1];
+/* la etiqueta quedó sola al final de un renglón (ej. «LinkedIn:») y el dato pasó al siguiente */
+if(ant&&ant.type==='other'&&/^[^:@/]{3,12}:$/.test(ant.value)&&type!=='other'){ant.type=type;ant.value=v===t&&/^(linkedin|github|cuil)$/.test(type)?ant.value+' '+t:v;return;}
 /* un valor cortado en 2 renglones (ej. un e-mail largo): se une con el anterior */
-if(type==='other'&&out.length&&/^[\w.\-\/]+$/.test(t)&&['email','linkedin','github'].includes(out[out.length-1].type)&&!/\s/.test(out[out.length-1].value)){out[out.length-1].value+=t;return;}
+if(type==='other'&&ant&&/^[\w.\-\/]+$/.test(t)&&['email','linkedin','github'].includes(ant.type)&&!/\s/.test(ant.value.replace(/^[^:@/]{3,12}:\s*/,''))){ant.value+=t;return;}
 out.push({type:type,value:v,icon:true});
 });
 return out.slice(0,20);

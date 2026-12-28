@@ -17,4 +17,5 @@ Probar:
 - `node mkforeign.mjs` → `out/foreign.pdf`, un CV con otra estructura para probar la lectura genérica.
 - `node test_zip.mjs pdf` (o `docx`): «Guardar CV» desde la v0.23.2 → deja en `out/` el archivo suelto y el `.zip`; revisar con `unzip -l` / `unzip -t` y `cmp` entre el archivo del .zip y el suelto.
 - `node test_ats.mjs`: formato ATS con un CV de 2 hojas, en 2 fuentes y 4 tamaños: ninguna fecha partida en el PDF y Word sin más hojas que el PDF (lo mide con LibreOffice). Termina en `OK` o `REVISAR`.
+- `node test_encabezado.mjs`: titulares difíciles en los 3 diseños, con un CV de 2 hojas: en ATS, ningún «|» y un dato de contacto por renglón; al importar el PDF vuelven el titular, el contacto y todos los puestos, sin repetidos. Termina en `OK` o `REVISAR`.
 - `python3 esc.py archivo.js`: pasa a `\uXXXX` los caracteres invisibles (la herramienta de escritura los convierte en caracteres reales).
