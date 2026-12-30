@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.24.4">
+<meta name="app-version" content="v0.24.5">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -128,6 +128,12 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 <button id="btn-ver-new" onclick="verSaveAs()" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg font-medium flex items-center justify-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-plus text-blue-400"></i><span>Guardar como nueva</span></button>
 </div>
 <button onclick="verOpenList()" class="w-full px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-folder-open text-blue-400"></i><span>Abrir, comparar y respaldar</span></button>
+<div id="drv-box" class="pt-2 border-t border-blue-500/20 space-y-2">
+<div class="text-xs font-semibold uppercase tracking-wider text-blue-300">En todos tus equipos</div>
+<p id="drv-status" class="text-[11px] text-slate-400 leading-snug" style="overflow-wrap:anywhere" role="status"></p>
+<button id="btn-drv" onclick="drvGo()" class="w-full px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition disabled:opacity-60 disabled:cursor-wait"><i class="fa-brands fa-google-drive text-blue-400"></i><span>Conectar con Google Drive</span></button>
+<div id="drv-links" class="hidden flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]"><button onclick="drvGo(true)" class="text-blue-400 hover:text-blue-300 underline">Usar otra cuenta</button><button onclick="drvOff()" class="text-slate-400 hover:text-slate-200 underline">Dejar de usarlo en este equipo</button><button onclick="drvWipe()" class="text-slate-400 hover:text-rose-300 underline">Borrar lo guardado en Drive</button></div>
+</div>
 <div class="pt-2 border-t border-blue-500/20 space-y-2">
 <div class="text-xs font-semibold uppercase tracking-wider text-blue-300">Mis datos personales</div>
 <p id="pers-status" class="text-[11px] text-slate-400 leading-snug" style="overflow-wrap:anywhere"></p>
@@ -326,7 +332,11 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 <div id="sticky-bars" class="no-print sticky top-0 left-0 z-30 w-full max-w-[210mm] bg-slate-950 pt-2 pb-2 flex flex-col gap-2">
 <div id="pers-bar" class="hidden bg-amber-950 border border-amber-500/60 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2" role="status">
 <span id="pers-bar-txt" class="text-xs text-amber-200 leading-snug flex-1" style="min-width:12rem"></span>
-<button onclick="persLoad()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition">Cargar mis datos</button>
+<button id="pers-bar-btn" onclick="persGet()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition">Cargar mis datos</button>
+</div>
+<div id="ver-bar" class="hidden md:hidden bg-blue-950 border border-blue-500/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2" role="status">
+<span id="ver-bar-txt" class="text-xs text-blue-200 leading-snug flex-1" style="overflow-wrap:anywhere"></span>
+<button onclick="verSave()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">Guardar</button>
 </div>
 <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-3">
 <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Historial del CV</span>
@@ -383,6 +393,7 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 <div class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-2xl w-full p-5 text-slate-200 flex flex-col" style="max-height:92vh">
 <div class="flex items-start justify-between gap-3 mb-1"><p id="ver-title" class="text-sm font-semibold"></p><button onclick="uiClose('ver-modal')" class="text-slate-400 hover:text-white px-2 -mt-1" title="Cerrar" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
 <p id="ver-sub" class="text-xs text-slate-400 leading-relaxed mb-3"></p>
+<div id="ver-drv" class="mb-3 px-3 py-2 rounded-lg border border-blue-500/40 bg-blue-950/20 flex flex-wrap items-center gap-2"><span id="ver-drv-txt" class="text-xs text-slate-300 leading-snug flex-1" style="min-width:12rem;overflow-wrap:anywhere"></span><button id="ver-drv-btn" onclick="drvGo()" class="px-3 py-1.5 rounded-lg text-xs font-medium transition disabled:opacity-60 disabled:cursor-wait"></button></div>
 <div id="ver-list" class="overflow-y-auto space-y-2 pr-1"></div>
 <div class="flex flex-wrap items-center gap-2 pt-4 mt-3 border-t border-slate-800">
 <button id="btn-ver-cmp" onclick="cmpOpen()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-code-compare text-blue-400"></i> Comparar</button>
@@ -430,7 +441,7 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 <div class="flex flex-wrap justify-end gap-2">
 <button onclick="gateAns(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">Cancelar</button>
 <button onclick="gateAns(true)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">Exportar igual</button>
-<button onclick="gateLoad()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition">Cargar mis datos</button>
+<button id="gate-load" onclick="gateLoad()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition">Cargar mis datos</button>
 </div>
 </div>
 </div>
@@ -3756,7 +3767,7 @@ const PH_PHOTO='data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/
 const phContact=t=>'['+(CONTACT_TYPES[t]||CONTACT_TYPES.other).label+']';
 const $id=id=>document.getElementById(id);
 let verActive=null,verBase=null,verStartMode=false;
-let cvPers={fullName:'',photo:'',contacts:[],references:[]},persSaved=null,persFromFile=false,persHandle=null,persBad=false,persFileName='';
+let cvPers={fullName:'',photo:'',contacts:[],references:[]},persSaved=null,persFromFile=false,persDrive=false,persHandle=null,persBad=false,persFileName='';
 const askYes=msg=>new Promise(r=>showConfirm(msg,()=>r(true),()=>r(false)));
 const newKey=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const okKey=k=>typeof k==='string'&&/^[\w:-]{0,60}$/.test(k)?k:'';
@@ -3784,7 +3795,10 @@ const refValue=k=>{const r=k==='0'?{name:'',title:'',contact:''}:(k==='ph'?NEW_R
 
 /* --- Datos personales en memoria --- */
 const persHas=()=>!!(cvPers.fullName||cvPers.photo||cvPers.contacts.length||cvPers.references.length);
-const persCore=()=>JSON.stringify([cvPers.fullName,cvPers.contacts,cvPers.references]);
+/* sin importar el orden, que puede variar de un equipo a otro */
+const persCore=(p=cvPers)=>JSON.stringify([p.fullName,p.contacts.map(c=>JSON.stringify([c.k,c.type,c.value])).sort(),p.references.map(r=>JSON.stringify([r.k,r.name,r.title,r.contact])).sort()]);
+/* ¿Ya se leyeron en esta sesión, del archivo o de Drive? */
+const persIn=()=>persFromFile||persDrive;
 const persDirty=()=>persHas()&&!(persSaved&&persSaved.photo===cvPers.photo&&persSaved.core===persCore());
 const persMarkSaved=()=>{persSaved={photo:cvPers.photo,core:persCore()};};
 let _persSync=false;
@@ -3820,13 +3834,13 @@ return res;
 function persFill(o){
 const P=cvPers;
 if(P.fullName)o.fullName=P.fullName;
-if(P.contacts.length||persFromFile){
+if(P.contacts.length||persIn()){
 const m=persMatch(o.contactItems,P.contacts,(x,it)=>x.type===it.type,(x,it)=>x.type===it.type&&x.value===it.value);
-o.contactItems.forEach((it,i)=>{if(m[i]){it.value=m[i].value;it.k=m[i].k;}else if(persFromFile&&String(ctMark(it)).indexOf('ej:')===0){it.value=phContact(it.type);}});
+o.contactItems.forEach((it,i)=>{if(m[i]){it.value=m[i].value;it.k=m[i].k;}else if(persIn()&&String(ctMark(it)).indexOf('ej:')===0){it.value=phContact(it.type);}});
 }
-if(P.references.length||persFromFile){
+if(P.references.length||persIn()){
 const m=persMatch(o.references,P.references,()=>true,sameRef);
-o.references.forEach((r,i)=>{if(m[i])Object.assign(r,{name:m[i].name,title:m[i].title,contact:m[i].contact,k:m[i].k});else if(persFromFile&&String(refMark(r)).indexOf('ej:')===0)Object.assign(r,PH_REF);});
+o.references.forEach((r,i)=>{if(m[i])Object.assign(r,{name:m[i].name,title:m[i].title,contact:m[i].contact,k:m[i].k});else if(persIn()&&String(refMark(r)).indexOf('ej:')===0)Object.assign(r,PH_REF);});
 }
 return o;
 }
@@ -3837,7 +3851,7 @@ if(P.photo)S.photoUrl=P.photo;else if(S.photoUrl===INITIAL.photoUrl)S.photoUrl=P
 if(demo){
 /* sobre el CV de ejemplo: entran todos los datos del archivo y se van los de ejemplo */
 if(P.fullName)S.fullName=P.fullName;
-if(P.contacts.length)S.contactItems=P.contacts.map((c,i)=>({id:'ct_p'+i,type:c.type,value:c.value,icon:true,k:c.k}));
+if(P.contacts.length)S.contactItems=P.contacts.filter((c,i,a)=>a.findIndex(x=>x.type===c.type&&x.value===c.value)===i).map((c,i)=>({id:'ct_p'+i,type:c.type,value:c.value,icon:true,k:c.k}));
 S.references=P.references.map((r,i)=>({id:'ref_p'+i,name:r.name,title:r.title,contact:r.contact,k:r.k}));
 S.hiddenSections=S.hiddenSections.filter(k=>k!=='references'&&k!=='contact');
 if(!S.references.length)S.hiddenSections.push('references');
@@ -3868,7 +3882,7 @@ if(P.fullName===PH_NAME)P.fullName='';
 if(!P.fullName&&!P.contacts.length&&!P.photo)throw new Error('no tiene datos personales.');
 return {pers:P,own:own};
 }
-function persJson(){return JSON.stringify({app:'editor-cv-argentina',type:'cv-datos-personales',version:1,savedAt:new Date().toISOString(),fullName:cvPers.fullName,photo:cvPers.photo,contacts:cvPers.contacts,references:cvPers.references},null,1);}
+function persJson(p){p=p||cvPers;return JSON.stringify({app:'editor-cv-argentina',type:'cv-datos-personales',version:1,savedAt:new Date().toISOString(),fullName:p.fullName,photo:p.photo,contacts:p.contacts,references:p.references},null,1);}
 /* IndexedDB: solo guarda CUÁL es el archivo (el permiso de acceso del navegador) */
 function idbKV(mode,fn){return new Promise((res,rej)=>{
 const q=indexedDB.open('cvapp',1);
@@ -3888,14 +3902,16 @@ let r;
 try{r=persParse(txt);}catch(e){cfgToast('No se pudo cargar «'+name+'»: '+(e instanceof SyntaxError?'no es un archivo de datos de CVAPP.':e.message),true,6000);return false;}
 cvPers=r.pers;persFromFile=true;persSaved=null;
 if(r.own){persMarkSaved();if(h)persRemember(h);if(!h)persFileName=name;}
-persApply();verUI();
-cfgToast('Datos personales cargados. Están solo en esta pestaña.',false,3500);
+persApply();
+if(drvOn()){drvPersPend=true;drvLater(300);}
+verUI();
+cfgToast(drvOn()?'Datos personales cargados.'+(drvTokOk()?' Subiendo a tu Drive…':' Falta subirlos a tu Drive.'):'Datos personales cargados. Están solo en esta pestaña.',false,3500);
 return true;
 }
 async function persLoad(pick){
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
 if(verActive)persSync();
-if(persDirty()&&!(await askYes('Hay datos personales que todavía no guardaste en tu archivo. Si cargás uno, se reemplazan por los del archivo. ¿Continuar?')))return false;
+if(persDirty()&&persPend()&&!(await askYes('Hay datos personales que todavía no '+(drvOn()?'subiste a tu Drive':'guardaste en tu archivo')+'. Si cargás un archivo, se reemplazan por los del archivo. ¿Continuar?')))return false;
 if(!pick&&persHandle&&!persBad){
 try{
 let p=await persHandle.queryPermission({mode:'read'});
@@ -3913,14 +3929,14 @@ return f?persTake(await f.text(),f.name,null):false;
 }
 /* Al abrir una versión: si el navegador ya tiene el permiso dado, los datos se cargan solos */
 async function persAuto(){
-if(persFromFile||persHas()||!persHandle)return;
+if(drvOn()||persFromFile||persHas()||!persHandle)return;
 try{if(await persHandle.queryPermission({mode:'read'})==='granted'&&!persHas())persTake(await (await persHandle.getFile()).text(),persFileName,persHandle);}catch(e){console.warn(e);}
 }
 async function persSave(){
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
 persSync();
 if(!persHas()){cfgToast('En pantalla no hay datos personales tuyos: están los de ejemplo o faltan completar.',true,5000);verUI();return false;}
-if(persHandle&&!persFromFile&&!(await askYes('Tu archivo «'+persFileName+'» todavía no se cargó en esta sesión. Si seguís, se guarda uno con solo los datos que ves en pantalla; si querés conservar los demás, cargalo primero. ¿Seguir?')))return false;
+if(persHandle&&!persIn()&&!(await askYes('Tu archivo «'+persFileName+'» todavía no se cargó en esta sesión. Si seguís, se guarda uno con solo los datos que ves en pantalla; si querés conservar los demás, cargalo primero. ¿Seguir?')))return false;
 const txt=persJson();let h=null;
 if(window.showSaveFilePicker){
 try{
@@ -3931,7 +3947,9 @@ const w=await h.createWritable();await w.write(txt);await w.close();
 }catch(e){if(e&&e.name==='AbortError')return false;console.warn(e);h=null;}
 }
 if(h)await persRemember(h);else{triggerDownload(new Blob([txt],{type:'application/json'}),'CVAPP-mis-datos.json');persFileName='CVAPP-mis-datos.json';}
-persFromFile=true;persMarkSaved();verUI();
+persFromFile=true;persMarkSaved();
+if(drvOn()){drvPersPend=true;drvLater(300);}
+verUI();
 cfgToast(h?'Datos personales guardados en «'+h.name+'».':'Se descargó «CVAPP-mis-datos.json» con tus datos personales.',false,4000);
 return true;
 }
@@ -3966,7 +3984,7 @@ return new Promise(r=>{_gateRes=r;});
 function gateAns(ok){uiClose('gate-modal');const r=_gateRes;_gateRes=null;if(ok)_gatePrint=true;if(r)r(ok);}
 async function gateLoad(){
 const r=_gateRes;_gateRes=null;uiClose('gate-modal');
-const ok=await persLoad();
+const ok=await persGet();
 if(r)r(ok?await persGate():false);
 }
 /* Ctrl+P no pasa por los botones de la app: se avisa después */
@@ -4035,7 +4053,7 @@ function verLoadDoc(doc){
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
 const S=cvState,c=doc.content;
 CV_KEYS.forEach(k=>{if(k!=='fullName'&&k!=='contactItems'&&k!=='references')S[k]=clone(c[k]);});
-S.fullName=c.nameMark==='ej'?INITIAL.fullName:PH_NAME;S.photoUrl=cvPers.photo||(c.photoMark==='ej'&&!persFromFile?INITIAL.photoUrl:PH_PHOTO);
+S.fullName=c.nameMark==='ej'?INITIAL.fullName:PH_NAME;S.photoUrl=cvPers.photo||(c.photoMark==='ej'&&!persIn()?INITIAL.photoUrl:PH_PHOTO);
 Object.assign(S,verItems(c));persFill(S);
 Object.assign(S,clone(doc.config));
 _cuilAtsMemo=false;shrinkStack=[];shrinkUpdateUndoBtn();$id('shrink-msg').classList.add('hidden');
@@ -4052,8 +4070,9 @@ let d=null;try{d=JSON.parse(lsGet(VER_KEY)||'null');}catch(e){}
 const items=(d&&Array.isArray(d.items)?d.items:[]).filter(v=>v&&typeof v==='object'&&/^[\w-]{1,40}$/.test(v.id)&&v.content&&v.config).slice(0,VER_MAX);
 return {items:items,start:d&&items.some(v=>v.id===d.start)?d.start:null};
 }
-function verWrite(d){
-if(lsSet(VER_KEY,JSON.stringify({v:1,start:d.start||null,items:d.items})))return true;
+/* quiet: no es un cambio para subir a Drive (lo escribe la sincronización, el pin o la cantidad de hojas) */
+function verWrite(d,quiet){
+if(lsSet(VER_KEY,JSON.stringify({v:1,start:d.start||null,items:d.items}))){if(quiet!==true)drvLater();return true;}
 cfgToast('No se pudo guardar: el navegador bloquea el almacenamiento o se quedó sin espacio.',true,5000);return false;
 }
 const verName=v=>String(v.name||'').replace(/\s+/g,' ').trim().slice(0,60)||'Sin nombre';
@@ -4069,19 +4088,22 @@ const verDirty=()=>verActive?verCanon(verStrip())!==verBase:!!(hist.cv.past.leng
 function verDetach(){verActive=null;verBase=null;}
 async function verPut(id,name){
 persSync();commitEditor();syncTypoStore();
-const doc=verStrip(),leaks=persLeaks(doc,name);
-if(leaks.length&&!(await askYes('Hay datos personales escritos dentro del texto ('+leaks.join('; ')+'). Si seguís, eso sí queda guardado en el navegador. ¿Guardar igual?')))return false;
+const doc=verStrip(),leaks=persLeaks(doc,name),on=drvOn();
+if(leaks.length&&!(await askYes('Hay datos personales escritos dentro del texto ('+leaks.join('; ')+'). Si seguís, eso sí queda guardado en el navegador'+(on?' de este equipo y de los otros que conectes':'')+'. ¿Guardar igual?')))return false;
 const d=verRead(),now=Date.now();let v=d.items.find(x=>x.id===id);
 if(!v){
 if(d.items.length>=VER_MAX){cfgToast('Ya hay '+VER_MAX+' versiones: borrá una para guardar otra.',true,4000);return false;}
 v={id:id,createdAt:now};d.items.push(v);
 }
 Object.assign(v,{name:name,savedAt:now,pages:pageCount(),content:doc.content,config:doc.config});
+/* lk: el usuario aceptó guardar un dato personal dentro del texto, también en sus otros equipos */
+if(on&&leaks.length)v.lk=1;else delete v.lk;
 if(!verWrite(d))return false;
 verActive={id:id,name:name,savedAt:now};verBase=verCanon(doc);
 if(window.showOpenFilePicker&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 verUI();
-if(persDirty())showDlPanel('Versión «'+name+'» guardada, sin tus datos personales. Guardá esos datos en un archivo tuyo: con ese archivo los volvés a poner en cualquier versión.',[{text:'Guardar mis datos en un archivo',fn:persSave}]);
+if(on){drvSaved(name);return true;}
+if(persDirty())showDlPanel('Versión «'+name+'» guardada, sin tus datos personales. Guardá esos datos en un archivo tuyo, o conectá tu Google Drive para tener las versiones y los datos en todos tus equipos.',[{text:'Guardar mis datos en un archivo',fn:persSave},{text:'Conectar con Google Drive',fn:()=>drvGo()}]);
 else cfgToast('Versión «'+name+'» guardada.');
 return true;
 }
@@ -4090,7 +4112,12 @@ if(document.activeElement&&document.activeElement.blur)document.activeElement.bl
 if(!verActive)return verSaveAs();
 const v=verRead().items.find(x=>x.id===verActive.id);
 if(!v){cfgToast('Esa versión ya no está guardada (se borró). Guardala como nueva.',true,4000);return verSaveAs(verActive.name);}
-if((+v.savedAt||0)>verActive.savedAt&&!(await askYes('«'+verName(v)+'» se guardó después desde otra pestaña. ¿Reemplazar eso por lo que ves acá?')))return false;
+if(drvOn()){
+/* solo faltan los datos personales: el toque es para subirlos, así que se vuelve a pedir el permiso aunque antes se haya cerrado la ventana */
+if(!verDirty()){drvSnooze=false;drvSaved('');return true;}
+/* la guardada ya no es la que se abrió: cambió en otro equipo o en otra pestaña. Con Drive se conservan las dos */
+if((+v.savedAt||0)!==verActive.savedAt)return drvKeepBoth(v);
+}else if((+v.savedAt||0)>verActive.savedAt&&!(await askYes('«'+verName(v)+'» se guardó después desde otra pestaña. ¿Reemplazar eso por lo que ves acá?')))return false;
 return verPut(v.id,verName(v));
 }
 let _nameCb=null;
@@ -4108,7 +4135,8 @@ if(verRead().items.length>=VER_MAX){cfgToast('Ya hay '+VER_MAX+' versiones: borr
 const sug=typeof name==='string'&&name||(verActive?verActive.name:txtDecode(cvState.jobTitle).split(/[|\n]/)[0].trim().slice(0,50));
 askName('Nombre de la versión nueva',verFree(sug||'Mi CV'),n=>verPut(newKey('v'),verFree(n)));
 }
-async function verOpen(id){
+/* auto: la abre la app (al entrar o al conectar), sin un toque del usuario */
+async function verOpen(id,auto){
 const v=verGet(id);
 if(!v){cfgToast('No se pudo abrir esa versión.',true);verList();return;}
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
@@ -4118,7 +4146,9 @@ verActive=null;
 verLoadDoc(v);
 verActive={id:v.id,name:v.name,savedAt:v.savedAt};verBase=verCanon(verStrip());
 uiClose('ver-modal');verUI();
-await persAuto();
+if(auto!==true)verSee();
+if(drvOn()){if(auto!==true)drvTap({open:true,ask:true});}
+else await persAuto();
 }
 function verRename(id){
 const v=verRead().items.find(x=>x.id===id);if(!v)return;
@@ -4132,13 +4162,14 @@ verList();verUI();
 });
 }
 async function verDelete(id){
-const v=verRead().items.find(x=>x.id===id);if(!v||!(await askYes('¿Borrar la versión «'+verName(v)+'»? No se puede deshacer.')))return;
+const v=verRead().items.find(x=>x.id===id);if(!v||!(await askYes('¿Borrar la versión «'+verName(v)+'»?'+(drvOn()?' También se borra de tu Drive y de tus otros equipos.':'')+' No se puede deshacer.')))return;
 const d=verRead();d.items=d.items.filter(x=>x.id!==id);if(d.start===id)d.start=null;
 if(!verWrite(d))return;
+drvDel(id);
 if(verActive&&verActive.id===id)verDetach();
 _cmpUndo=null;verList();verUI();cfgToast('Versión borrada.');
 }
-function verPin(id){const d=verRead();d.start=d.start===id?null:id;if(verWrite(d)){verList();cfgToast(d.start?'Esa versión se va a abrir sola al entrar.':'Al entrar, CVAPP te va a preguntar cuál abrir.',false,3500);}}
+function verPin(id){const d=verRead();d.start=d.start===id?null:id;if(verWrite(d,true)){verList();cfgToast(d.start?'Esa versión se va a abrir sola al entrar.':'Al entrar, CVAPP te va a preguntar cuál abrir.',false,3500);}}
 
 /* --- Respaldo de todas las versiones --- */
 function verBackup(){
@@ -4146,7 +4177,7 @@ const d=verRead();if(!d.items.length)return;
 const blob=new Blob([JSON.stringify({app:'editor-cv-argentina',type:'cv-versiones',version:1,exportedAt:new Date().toISOString(),start:d.start,items:d.items},null,1)],{type:'application/json'});
 const p=n=>String(n).padStart(2,'0'),h=new Date(),name='CVAPP-mis-versiones-'+h.getFullYear()+'-'+p(h.getMonth()+1)+'-'+p(h.getDate())+'.json';
 triggerDownload(blob,name);
-showDlPanel('Respaldo de '+d.items.length+(d.items.length===1?' versión':' versiones')+' en «'+name+'». No incluye tus datos personales: esos están en tu otro archivo.',[{text:'Descargar de nuevo',fn:()=>triggerDownload(blob,name),close:false}],60000);
+showDlPanel('Respaldo de '+d.items.length+(d.items.length===1?' versión':' versiones')+' en «'+name+'». No incluye tus datos personales: esos están en tu '+(drvOn()?'Drive':'otro archivo')+'.',[{text:'Descargar de nuevo',fn:()=>triggerDownload(blob,name),close:false}],60000);
 }
 async function verRestore(e){
 const file=e.target.files[0];e.target.value='';if(!file)return;
@@ -4193,12 +4224,12 @@ const escAttr=t=>escHtml(t).replace(/"/g,'&quot;');
 function verList(){
 const d=verRead(),b='px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs transition';
 $id('ver-title').textContent=verStartMode?'¿Con qué versión querés empezar?':'Mis versiones';
-$id('ver-sub').textContent=d.items.length?'Se guardan en este navegador, sin tu nombre, contacto, foto ni referencias. '+d.items.length+' de '+VER_MAX+'. Con el pin elegís cuál se abre sola al entrar.':'Todavía no hay ninguna. Cargá tu CV y tocá «Guardar como nueva», o traé un respaldo.';
+$id('ver-sub').textContent=d.items.length?'Se guardan en este navegador, sin tu nombre, contacto, foto ni referencias'+(drvOn()?', y en tu Drive':'')+'. '+d.items.length+' de '+VER_MAX+'. Con el pin elegís cuál se abre sola al entrar.':'Todavía no hay ninguna. Cargá tu CV y tocá «Guardar como nueva», o traé un respaldo.';
 $id('ver-close').textContent=verStartMode?'Empezar sin abrir ninguna':'Cerrar';
 $id('btn-ver-cmp').disabled=d.items.length<2;$id('btn-ver-bak').disabled=!d.items.length;
 $id('ver-list').innerHTML=d.items.slice().sort((x,y)=>(+y.savedAt||0)-(+x.savedAt||0)).map(v=>{
 const act=verActive&&verActive.id===v.id,pin=d.start===v.id,nm=verName(v),lay=LAY_NAME[v.config.layout]||'';
-return `<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border ${act?'border-blue-500 bg-blue-950/40':'border-slate-800 bg-slate-950/40'}"><div class="flex-1" style="min-width:11rem"><div class="text-sm font-medium text-slate-100 leading-snug" style="overflow-wrap:anywhere">${escHtml(nm)}</div><div class="text-[11px] text-slate-400">${[act?'abierta':'',lay,+v.pages?(+v.pages)+(+v.pages===1?' hoja':' hojas'):'',verWhen(v.savedAt)].filter(Boolean).join(' · ')}</div></div><div class="flex items-center gap-1.5"><button onclick="verOpen('${v.id}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition" aria-label="Abrir ${escAttr(nm)}">Abrir</button><button onclick="verPin('${v.id}')" class="${b} ${pin?'text-amber-400':'text-slate-400'}" aria-pressed="${pin}" title="${pin?'Se abre sola al entrar. Tocá para que pregunte':'Abrir esta sola al entrar'}" aria-label="Abrir sola al entrar"><i class="fa-solid fa-thumbtack"></i></button><button onclick="verRename('${v.id}')" class="${b} text-slate-300" title="Cambiar el nombre" aria-label="Cambiar el nombre"><i class="fa-solid fa-pen"></i></button><button onclick="verDelete('${v.id}')" class="${b} text-rose-400" title="Borrar" aria-label="Borrar"><i class="fa-solid fa-trash-can"></i></button></div></div>`;
+return `<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border ${act?'border-blue-500 bg-blue-950/40':'border-slate-800 bg-slate-950/40'}"><div class="flex-1" style="min-width:11rem"><div class="text-sm font-medium text-slate-100 leading-snug" style="overflow-wrap:anywhere">${escHtml(nm)}</div><div class="text-[11px] text-slate-400">${[act?'abierta':'',lay,+v.pages?(+v.pages)+(+v.pages===1?' hoja':' hojas'):'',verWhen(v.savedAt),drvWaits(v)?'falta subirla a tu Drive':''].filter(Boolean).join(' · ')}</div></div><div class="flex items-center gap-1.5"><button onclick="verOpen('${v.id}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition" aria-label="Abrir ${escAttr(nm)}">Abrir</button><button onclick="verPin('${v.id}')" class="${b} ${pin?'text-amber-400':'text-slate-400'}" aria-pressed="${pin}" title="${pin?'Se abre sola al entrar. Tocá para que pregunte':'Abrir esta sola al entrar'}" aria-label="Abrir sola al entrar"><i class="fa-solid fa-thumbtack"></i></button><button onclick="verRename('${v.id}')" class="${b} text-slate-300" title="Cambiar el nombre" aria-label="Cambiar el nombre"><i class="fa-solid fa-pen"></i></button><button onclick="verDelete('${v.id}')" class="${b} text-rose-400" title="Borrar" aria-label="Borrar"><i class="fa-solid fa-trash-can"></i></button></div></div>`;
 }).join('');
 }
 function verOpenList(start){hideDlPanel();verStartMode=start===true;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();verList();uiOpen('ver-modal');}
@@ -4206,39 +4237,539 @@ let _verUIt=null;
 function verUI(){
 if(!$id('ver-panel')||hist.cv.cur===null)return;
 if(verActive)persSync();
-const n=verRead().items.length,dirty=verActive&&verDirty();
+if(_cvEdit&&!(document.activeElement&&document.activeElement.isContentEditable))_cvEdit=false;
+const n=verRead().items.length,dirty=verActive&&(_cvEdit||verDirty()),on=drvOn(),pd=persPend(),save=!!verActive&&(dirty||(on&&pd));
 $id('ver-count').textContent=n?n+' de '+VER_MAX:'';
 const cur=$id('ver-current');
-cur.innerHTML=verActive?'Abierta: <b>'+escHtml(verActive.name)+'</b>'+(dirty?' <span class="text-amber-400">· cambios sin guardar</span>':' <span class="text-emerald-400">· guardada</span>'):(n?'Lo que ves no es una versión guardada.':'Guardá el CV como lo ves y volvé a abrirlo cuando quieras. Tu nombre, contacto, foto y referencias no quedan en el navegador.');
-$id('btn-ver-save').disabled=!!verActive&&!dirty;$id('btn-ver-new').disabled=n>=VER_MAX;
-const st=$id('pers-status'),pd=persDirty();
-if(persHas()){st.innerHTML='<span class="text-emerald-400">Cargados</span>'+(cvPers.fullName?': '+escHtml(txtDecode(cvPers.fullName).replace(/\s+/g,' ').trim()):'')+'. Están solo en esta pestaña.'+(pd?' <span class="text-amber-400">Falta guardarlos en tu archivo.</span>':'');}
+cur.innerHTML=verActive?'Abierta: <b>'+escHtml(verActive.name)+'</b>'+(dirty?' <span class="text-amber-400">· cambios sin guardar</span>':(on&&pd?' <span class="text-amber-400">· datos personales sin guardar</span>':' <span class="text-emerald-400">· guardada</span>'+(on&&drvWaits(verRead().items.find(x=>x.id===verActive.id))?' <span class="text-amber-400">· falta subirla</span>':''))):(n?'Lo que ves no es una versión guardada.':'Guardá el CV como lo ves y volvé a abrirlo cuando quieras. Tu nombre, contacto, foto y referencias no quedan en el navegador.');
+$id('btn-ver-save').disabled=!!verActive&&!save;
+$id('ver-bar').classList.toggle('hidden',!save);
+if(save)$id('ver-bar-txt').textContent='«'+verActive.name+'»: '+(dirty?'cambios sin guardar':'datos personales sin guardar')+'.';
+$id('btn-ver-new').disabled=n>=VER_MAX;
+const st=$id('pers-status');
+if(persHas()){st.innerHTML='<span class="text-emerald-400">Cargados</span>'+(cvPers.fullName?': '+escHtml(txtDecode(cvPers.fullName).replace(/\s+/g,' ').trim()):'')+(on&&!pd?'. Guardados en tu Drive; en el navegador no quedan.':'. Están solo en esta pestaña.')+(pd?' <span class="text-amber-400">Falta '+(on?'subirlos a tu Drive':'guardarlos en tu archivo')+'.</span>':'');}
+else if(on)st.textContent=drvLast?'En tu Drive todavía no están. Cargalos de un archivo, o completalos en el CV y guardá.':'Se traen de tu Drive al conectar.';
 else st.textContent=persFileName?'Tu archivo: «'+persFileName+'». Falta cargarlo.':'Van en un archivo tuyo, que cargás una vez por sesión.';
 $id('pers-file-row').classList.toggle('hidden',!persHandle);
+$id('btn-pers-load').querySelector('span').textContent=on?'Cargar de un archivo':'Cargar mis datos';
+$id('btn-pers-save').querySelector('span').textContent=on?'Copia en un archivo':'Guardar en mi archivo';
+$id('pers-bar-btn').textContent=$id('gate-load').textContent=drvNoPers()?'Traer de mi Drive':'Cargar mis datos';
+drvUI();
 const m=persMissing();
 $id('pers-bar').classList.toggle('hidden',!m.any);
 if(m.any)$id('pers-bar-txt').textContent=persMissingTxt(m);
 }
+/* Apenas se escribe en el CV ya se puede guardar: antes había que salir del campo, y en el celular el primer toque en «Guardar» se perdía */
+let _cvEdit=false,_cvIn=0;
+document.addEventListener('input',e=>{if(!e.target||!e.target.closest||!e.target.closest('#cv-root'))return;_cvIn=Date.now();if(!_cvEdit){_cvEdit=true;verUI();}},true);
+document.addEventListener('focusout',e=>{if(_cvEdit&&e.target&&e.target.closest&&e.target.closest('#cv-root')){_cvEdit=false;setTimeout(verUI,80);}});
+/* En el celular el CV está debajo del panel: al abrir una versión se va directo a él */
+function verSee(){if(matchMedia('(max-width:767px)').matches)$id('preview-container').scrollIntoView();}
 /* El panel se actualiza con cada cambio del CV o del Editor */
 (function(){
 const later=()=>{clearTimeout(_verUIt);_verUIt=setTimeout(verUI,60);};
 const rc=window.renderCV;window.renderCV=function(){const r=rc.apply(this,arguments);later();return r;};
 const uh=window.updateHistoryButtons;window.updateHistoryButtons=function(){const r=uh.apply(this,arguments);later();return r;};
 })();
-window.addEventListener('storage',e=>{if(e.key===VER_KEY){if(!$id('ver-modal').classList.contains('hidden'))verList();verUI();}});
-window.addEventListener('beforeunload',e=>{if(verActive&&verDirty()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('storage',e=>{if(e.key===VER_KEY||e.key===DRV_KEY){if(!$id('ver-modal').classList.contains('hidden'))verList();verUI();}});
+/* con Drive, los datos personales sin subir se perderían al cerrar: en el navegador no quedan */
+window.addEventListener('beforeunload',e=>{if((verActive&&verDirty())||(drvOn()&&persPend()&&persDirty())){e.preventDefault();e.returnValue='';}});
 /* Al entrar: copia de recuperación, si quedó una; si no, la versión fijada con el pin; si no, se pregunta cuál abrir */
 window.addEventListener('load',async()=>{
 const rec=takeRecoveryBackup();
 try{const h=await idbKV('readonly',s=>s.get('archivoDatos'));if(h&&h.getFile){persHandle=h;persFileName=h.name;}}catch(e){}
 const start=()=>{
 const d=verRead();
-if(d.start)verOpen(d.start);
+if(d.start)verOpen(d.start,true);
 else if(d.items.length&&!verDirty())verOpenList(true);
 };
 if(rec)setTimeout(()=>askRecovery(rec,start),700);else start();
 verUI();
 });
+
+/* ===== En todos tus equipos: Google Drive (v0.24.5) =====
+   «Guardar» sube la versión y los datos personales a la carpeta oculta de la app en el Drive del usuario (appDataFolder, permiso
+   drive.appdata: no ve el resto del Drive). Al conectar, al volver a la pestaña y cada un minuto se trae lo que cambió en otro equipo.
+   En el navegador NO queda ningún dato personal: en localStorage (DRV_KEY) van solo el id del archivo de Drive de cada versión, su
+   revisión y una huella del contenido, para saber qué cambió y de qué lado. El permiso de Google (dura 1 hora) y el email de la cuenta
+   viven en memoria, así que en cada sesión hay que conectar con un toque (lo piden también «Guardar» y «Abrir»).
+   Archivos: cvapp-v~<id>~<revisión>.json (versión), el mismo con ~x (versión borrada) y cvapp-d~<revisión>.json (datos personales).
+   La carpeta oculta y el permiso son comunes a las apps del mismo proyecto de Google Cloud (Reproductor…): por eso el prefijo cvapp-,
+   y por eso no se llama a google.accounts.oauth2.revoke, que desconectaría también a las otras. */
+const DRV_KEY='cvDrive',DRV_ID='414410842048-ac53pi41embhn1k8e004dnr99m20fqao.apps.googleusercontent.com',DRV_SCOPE='https://www.googleapis.com/auth/drive.appdata';
+const DRV_API='https://www.googleapis.com/drive/v3/',DRV_UP='https://www.googleapis.com/upload/drive/v3/files';
+const DRV_DEV=/iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent)?'tablet':(/Mobi/i.test(navigator.userAgent)?'celular':'PC');
+const DRV_MSG={net:'No se pudo llegar a Google Drive: revisá tu conexión.',auth:'La conexión con Google venció: hay que volver a conectar.',full:'Tu Google Drive no tiene espacio libre.',closed:'Se cerró la ventana de Google sin conectar.',popup:'El navegador bloqueó la ventana de Google. Tocá de nuevo el botón o permití las ventanas emergentes para esta página.',deny:'No se dio el permiso para guardar en tu Drive.',gis:'No se pudo cargar el acceso de Google: revisá tu conexión o el bloqueador de anuncios.',nueva:'Lo guardado en tu Drive es de una versión más nueva de CVAPP: recargá la página.',store:'El navegador no dejó guardar las versiones: está bloqueado o sin espacio.',lock:'Otra pestaña de CVAPP está sincronizando: probá en unos segundos.',place:'En esta cuenta no está lo que venías guardando desde este equipo.'};
+let drvTok=null,drvMail='',drvPhase='',drvErr='',drvBad='',drvLast=0,drvFull=0,drvSnooze=false; /* conexión */
+let drvPers=null,drvPersPend=false; /* datos personales: {r: revisión, d: lo último leído o subido} y si hay algo confirmado para subir */
+let drvBusy=null,drvMore=null,drvTold='',_drvT=null;
+const drvSkip=new Set(),drvHeld=new Set(),drvWait=ms=>new Promise(r=>setTimeout(r,ms)),drvRev=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+/* Nombre para la de este equipo cuando quedan las dos: «Analista (PC)» */
+const drvTwinName=n=>verFree(n.replace(/ \((PC|celular|tablet)\)( \(\d+\))?$/,'').slice(0,46)+' ('+DRV_DEV+')');
+function drvE(code,msg){const e=new Error(msg||DRV_MSG[code]||'Error de Google Drive.');e.code=code;return e;}
+
+/* --- Lo que se recuerda en el navegador: b = versiones ya sincronizadas {id:{f:archivo,r:revisión,h:huella}}, x = borradas acá sin avisar todavía, p = archivo de los datos --- */
+function drvGet(){
+let d=null;try{d=JSON.parse(lsGet(DRV_KEY)||'null');}catch(e){}
+const o=v=>{const r={};if(v&&typeof v==='object')Object.keys(v).forEach(k=>{const e=v[k];if(/^[\w-]{1,40}$/.test(k)&&e&&typeof e.f==='string'&&typeof e.r==='string')r[k]=e;});return r;};
+d=d&&typeof d==='object'?d:{};
+return {on:d.on===1,at:+d.at||0,b:o(d.b),x:o(d.x),p:typeof d.p==='string'?d.p:''};
+}
+function drvMod(f){const d=drvGet();f(d);lsSet(DRV_KEY,JSON.stringify({v:1,on:d.on?1:0,at:d.at,b:d.b,x:d.x,p:d.p}));}
+const drvOn=()=>drvGet().on,drvTokOk=()=>!!drvTok&&drvTok.exp>Date.now()+60000;
+/* Huella del contenido de una versión (nombre, texto y formato) */
+function drvHash(v){
+const s=JSON.stringify(ordKeys({n:verName(v),c:v.content,f:v.config}));let a=0xdeadbeef,b=0x41c6ce57;
+for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}
+a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
+return (b>>>0).toString(36)+'.'+(a>>>0).toString(36);
+}
+/* Qué falta subir de este equipo: versiones nuevas o cambiadas, y borrados */
+let _drvP={ids:new Set(),n:0};
+function drvPend(){
+const a=lsGet(VER_KEY),b=lsGet(DRV_KEY);
+if(_drvP.a!==a||_drvP.b!==b){const s=drvGet(),ids=new Set(verRead().items.filter(v=>!s.b[v.id]||s.b[v.id].h!==drvHash(v)).map(v=>v.id));_drvP={a:a,b:b,ids:ids,n:ids.size+Object.keys(s.x).length};}
+return _drvP;
+}
+const drvWaits=v=>!!v&&drvOn()&&drvPend().ids.has(v.id);
+/* Una versión borrada acá: se anota para avisar a los otros equipos en la próxima sincronización */
+function drvDel(id){if(drvOn())drvMod(d=>{if(d.b[id]){d.x[id]={f:d.b[id].f,r:d.b[id].r};delete d.b[id];}});}
+
+/* --- Datos personales: unir los de acá con los de Drive, dato por dato --- */
+const persPart=p=>({fullName:p.fullName,photo:p.photo,contacts:clone(p.contacts),references:clone(p.references)});
+const persEq=(a,b)=>!!a&&!!b&&a.photo===b.photo&&persCore(a)===persCore(b);
+/* ¿Hay datos sin guardar donde corresponde? Drive si está en uso; si no, el archivo */
+const persPend=()=>drvOn()?persHas()&&!persEq(cvPers,drvPers&&drvPers.d):persDirty();
+/* B = lo último leído o subido en esta sesión, M = los de acá, T = los de Drive. Nada se borra: un dato que está de un solo lado se conserva
+   (lo puede usar otra versión). Si el mismo dato cambió de los dos lados se anota en clash y decide pick: 'm' = acá, 't' = Drive */
+function persMerge(B,M,T,pick){
+const clash=[],show=v=>txtDecode(String(v)).replace(/\s+/g,' ').trim().slice(0,70);
+const one=(b,m,t,lab,sm,st)=>{if(m===t||!t)return true;if(!m||m===b)return false;if(t===b)return true;clash.push(lab+(sm?': acá «'+show(sm)+'», en tu Drive «'+show(st)+'»':': son distintas'));return pick==='m';};
+const list=(k,ser,lab,txt)=>{
+const bm=new Map((B?B[k]:[]).map(x=>[x.k,ser(x)])),tm=new Map(T[k].map(x=>[x.k,x]));
+return M[k].map(m=>{const t=tm.get(m.k);return clone(!t||one(bm.get(m.k),ser(m),ser(t),lab(m),txt(m),txt(t))?m:t);}).concat(T[k].filter(t=>!M[k].some(m=>m.k===t.k)).map(clone));
+};
+const p={fullName:one(B?B.fullName:undefined,M.fullName,T.fullName,'Nombre',M.fullName,T.fullName)?M.fullName:T.fullName,photo:one(B?B.photo:undefined,M.photo,T.photo,'Fotos')?M.photo:T.photo,
+contacts:list('contacts',c=>c.type+' '+c.value,c=>CONTACT_TYPES[c.type].label,c=>c.value),
+references:list('references',r=>JSON.stringify([r.name,r.title,r.contact]),()=>'Referencia',r=>[r.name,r.title,r.contact].filter(Boolean).join(', '))};
+return {p:p,clash:clash};
+}
+
+/* --- Permiso de Google (ventana emergente: solo se puede abrir a partir de un toque) --- */
+let _gis=null;
+const drvGisOk=()=>!!(window.google&&google.accounts&&google.accounts.oauth2);
+function drvGis(){
+if(drvGisOk())return Promise.resolve();
+if(!_gis)_gis=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;const no=()=>{_gis=null;s.remove();rej(drvE('gis'));};s.onload=()=>drvGisOk()?res():no();s.onerror=no;document.head.appendChild(s);});
+return _gis;
+}
+function drvAsk(pick){return new Promise((res,rej)=>{
+/* include_granted_scopes: false → el permiso sirve solo para la carpeta oculta, aunque la cuenta le haya dado más a otra app del mismo proyecto */
+const c={client_id:DRV_ID,scope:DRV_SCOPE,include_granted_scopes:false,prompt:pick?'select_account':'',
+callback:r=>{
+if(!r||r.error)return rej(drvE('deny',r&&r.error&&r.error!=='access_denied'?'Google no dio el permiso: '+(r.error_description||r.error):''));
+if(!google.accounts.oauth2.hasGrantedAllScopes(r,DRV_SCOPE))return rej(drvE('deny'));
+drvTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};res();
+},
+error_callback:e=>{const t=e&&e.type;rej(t==='popup_closed'?drvE('closed'):(t==='popup_failed_to_open'?drvE('popup'):drvE('deny',e&&e.message?'Google no dio el permiso: '+e.message:'')));}};
+if(!pick&&drvMail)c.login_hint=drvMail;
+google.accounts.oauth2.initTokenClient(c).requestAccessToken();
+});}
+async function drvConnect(pick,o){
+drvPhase='conn';drvErr=drvBad='';drvUI();
+try{
+if(!drvGisOk())await drvGis();
+await drvAsk(pick);
+const was=drvMail;
+try{drvMail=String(JSON.parse((await drvF(DRV_API+'about?fields=user(emailAddress)')).t).user.emailAddress||'');}catch(e){drvMail='';}
+if(!was||drvMail!==was)drvPers=null;
+drvSnooze=false;return true;
+}catch(e){if(e.code==='closed'||e.code==='deny')drvSnooze=true;drvFail(e,o);return false;}
+finally{drvPhase='';drvUI();}
+}
+
+/* --- Pedidos a Drive --- */
+async function drvF(url,o,ms,anon){
+for(let n=0;;n++){
+if(!anon&&!drvTok)throw drvE('auth');
+const ac=new AbortController(),h=setTimeout(()=>ac.abort(),ms||45000);
+let r,t,j={};
+try{r=await fetch(url,Object.assign({cache:'no-store',signal:ac.signal},o,{headers:Object.assign(anon?{}:{Authorization:'Bearer '+drvTok.t},o&&o.headers)}));t=await r.text();}
+catch(e){throw drvE('net');}
+finally{clearTimeout(h);}
+if(r.ok)return {t:t,h:r.headers};
+try{j=JSON.parse(t).error||{};}catch(e){}
+const why=((j.errors||[])[0]||{}).reason||'';
+if((r.status===429||r.status>=500||/rateLimit/i.test(why))&&n<2){await drvWait(700*(n+1)+Math.random()*500);continue;}
+if(r.status===401){drvTok=null;throw drvE('auth');}
+if(r.status===404)throw drvE('gone');
+if(/storageQuota|quotaExceeded/i.test(why))throw drvE('full');
+throw drvE('api','Google Drive respondió: '+(j.message||r.status));
+}
+}
+/* Hace f con cada elemento, de a 3; si uno falla no empieza más y avisa cuando terminaron los que estaban en curso */
+async function drvEach(a,f){const q=a.slice();let err=null;await Promise.all([0,1,2].map(async()=>{while(q.length&&!err){try{await f(q.shift());}catch(e){err=err||e;}}}));if(err)throw err;}
+async function drvSend(f,name,txt){
+const b=new Blob([txt]),meta=JSON.stringify(f?{name:name}:{name:name,mimeType:'application/json',parents:['appDataFolder']}),url=DRV_UP+(f?'/'+encodeURIComponent(f):'')+'?fields=id&uploadType=',how=f?'PATCH':'POST',ms=45000+b.size/20,js='application/json; charset=UTF-8';
+if(b.size>4e6){
+/* más de 5 MB (una foto muy grande) no entra en un solo envío: primero se pide la dirección y después va el contenido */
+const s=await drvF(url+'resumable',{method:how,headers:{'Content-Type':js,'X-Upload-Content-Type':'application/json'},body:meta}),to=s.h.get('Location');
+if(!to)throw drvE('api','Google Drive no aceptó el envío: probá con una foto más liviana.');
+return JSON.parse((await drvF(to,{method:'PUT',body:b},ms,true)).t).id;
+}
+const sep='cvapp'+drvRev();
+return JSON.parse((await drvF(url+'multipart',{method:how,headers:{'Content-Type':'multipart/related; boundary='+sep},body:new Blob(['--'+sep+'\r\nContent-Type: '+js+'\r\n\r\n'+meta+'\r\n--'+sep+'\r\nContent-Type: application/json\r\n\r\n',b,'\r\n--'+sep+'--'])},ms)).t).id;
+}
+async function drvPut(f,name,txt){try{return await drvSend(f,name,txt);}catch(e){if(!f||e.code!=='gone')throw e;return drvSend('',name,txt);}}
+const drvRead=async f=>(await drvF(DRV_API+'files/'+encodeURIComponent(f)+'?alt=media')).t;
+const drvKill=async f=>{try{await drvF(DRV_API+'files/'+encodeURIComponent(f),{method:'DELETE'});}catch(e){if(e.code!=='gone')throw e;}};
+function drvAdd(R,f){
+const n=f.name||'',a=/^cvapp-v~([\w-]{1,40})~(\w{1,24})(~x)?\.json$/.exec(n),b=/^cvapp-d~(\w{1,24})\.json$/.exec(n),late=(p,q)=>p.t<q.t?1:-1;
+if((!a&&!b)||R.ids.has(f.id))return;
+R.ids.add(f.id);
+if(b){R.d.push({f:f.id,r:b[1],t:f.modifiedTime||''});R.d.sort(late);return;}
+const l=R.v.get(a[1])||[];l.push({f:f.id,r:a[2],x:!!a[3],t:f.modifiedTime||''});R.v.set(a[1],l.sort(late));
+}
+/* Lo que hay en Drive: v = versiones por id (la más nueva primero), d = datos personales */
+async function drvList(){
+const R={v:new Map(),d:[],ids:new Set()};let tk='';
+do{const j=JSON.parse((await drvF(DRV_API+'files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,modifiedTime)'+(tk?'&pageToken='+encodeURIComponent(tk):''))).t);(j.files||[]).forEach(f=>drvAdd(R,f));tk=j.nextPageToken||'';}while(tk);
+/* la lista puede venir atrasada: lo que ya se conocía y no figura se consulta uno por uno */
+const s=drvGet(),miss=Object.keys(s.b).filter(id=>!R.v.has(id)).map(id=>s.b[id].f).concat(Object.keys(s.x).filter(id=>!R.v.has(id)).map(id=>s.x[id].f),s.p&&!R.d.length?[s.p]:[]);
+await drvEach(miss,async f=>{try{drvAdd(R,JSON.parse((await drvF(DRV_API+'files/'+encodeURIComponent(f)+'?fields=id,name,modifiedTime')).t));}catch(e){if(e.code!=='gone')throw e;}});
+return R;
+}
+const drvName=(id,rev,x)=>'cvapp-v~'+id+'~'+rev+(x?'~x':'')+'.json';
+const drvDoc=v=>JSON.stringify({app:'editor-cv-argentina',type:'cv-version',v:1,id:v.id,name:verName(v),createdAt:+v.createdAt||0,savedAt:+v.savedAt||0,pages:+v.pages||0,lk:v.lk?1:0,content:v.content,config:v.config});
+/* Una versión leída de Drive se valida igual que una importación */
+async function drvTake(id,f){
+const j=JSON.parse(await drvRead(f));if(+j.v>1)throw drvE('nueva');
+const c=verCleanDoc(j),v={id:id,createdAt:+j.createdAt||0,name:verName(j),savedAt:+j.savedAt||0,pages:+j.pages||0,content:c.content,config:c.config};
+if(j.lk)v.lk=1;return v;
+}
+const drvSame=(a,b)=>{try{return verCanon(verCleanDoc(a))===verCanon(verCleanDoc(b));}catch(e){return false;}};
+
+/* --- Sincronizar ---
+   Una versión cambió «acá» si su huella no es la de la última vez, y «allá» si la revisión del archivo no es la de la última vez.
+   De un solo lado: se copia al otro. De los dos: se conservan las dos (la de acá pasa a ser otra versión, «… (PC)» o «… (celular)») */
+/* La pantalla no se toca mientras se escribe, se exporta o hay una pregunta abierta */
+async function drvCalm(){
+const ed=()=>{const a=document.activeElement;return a&&a.isContentEditable?a:null;};
+while(_saving||!$id('reset-modal').classList.contains('hidden')||(ed()&&Date.now()-_cvIn<4000))await drvWait(250);
+const a=ed();if(a)a.blur();
+}
+const drvAskYes=async m=>{while(!$id('reset-modal').classList.contains('hidden'))await drvWait(200);return askYes(m);};
+async function drvRound(o,s){
+const R=await drvList(),st=drvGet(),known=Object.keys(st.b).map(k=>st.b[k].f).concat(Object.keys(st.x).map(k=>st.x[k].f),st.p?[st.p]:[]);
+if(known.length&&!known.some(f=>R.ids.has(f))){
+if(!o.ask)throw drvE('place');
+if(!(await drvAskYes('En el Drive de '+(drvMail||'esta cuenta')+' no está lo que venías guardando desde este equipo: puede ser otra cuenta, o se borró. ¿Subir ahí tus versiones y tus datos personales? Sí = subirlos. No = no tocar nada.'))){drvTok=null;drvSnooze=true;throw drvE('stop','No se subió nada. Para conectar la cuenta de siempre, tocá «Usar otra cuenta».');}
+drvMod(d=>{d.b={};d.x={};d.p='';});drvPers=null;
+}
+drvMod(d=>{d.on=true;});
+s.any=R.ids.size>0;
+await drvPersRound(R,o,s);
+await drvVerRound(R,o,s);
+drvMod(d=>{d.at=Date.now();});
+}
+async function drvPersRound(R,o,s){
+const e=R.d[0],B=drvPers&&drvPers.d,many=R.d.length>1;
+let T=e&&!many&&drvPers&&drvPers.r===e.r?drvPers.d:null;
+/* ya se vio que hay que preguntar algo: espera a que el usuario toque un botón */
+if(e&&!o.ask&&drvHeld.has(e.r))return;
+if(e&&!T){
+const rd=async f=>{try{return persParse(await drvRead(f)).pers;}catch(x){if(x.code&&x.code!=='gone')throw x;console.warn(x);return null;}};
+T=await rd(e.f);if(!T)s.bad++;
+/* dos equipos los subieron a la vez: se juntan en uno */
+for(const q of R.d.slice(1)){const X=await rd(q.f);if(X)T=T?persMerge(null,T,X,'m').p:X;}
+}
+const own=()=>{if(verActive||verDirty())persSync();};own();
+if(T){
+let m=persMerge(B,cvPers,T),pick='t';
+if(m.clash.length){
+if(!o.ask){drvHeld.add(e.r);return;}
+if(await drvAskYes('Tus datos personales no son iguales acá y en tu Drive. '+m.clash.join('. ')+'. ¿Usar los de acá? Sí = se suben y reemplazan a los de Drive. No = se usan los de Drive.')){pick='m';drvPersPend=true;}
+}
+m=persMerge(B,cvPers,T,pick);persDrive=true;
+if(!persEq(m.p,cvPers)){
+await drvCalm();own();
+cvPers=persMerge(B,cvPers,T,pick).p;s.pd=true;
+/* enseguida: si no, lo viejo que se ve en pantalla volvería a pasar por nuevo (persSync) */
+if(verActive||verDirty())persApply();else s.persShow=true;
+}
+drvPers={r:e.r,d:persPart(T)};
+}
+if(persHas()&&(many||((drvPersPend||o.user)&&!persEq(cvPers,drvPers&&drvPers.d)))){
+const p=persPart(cvPers),rev=drvRev(),f=await drvPut(e?e.f:'','cvapp-d~'+rev+'.json',persJson(p));
+drvPers={r:rev,d:p};drvMod(d=>{d.p=f;});s.pu=true;
+for(const q of R.d.slice(1))await drvKill(q.f);
+}else if(e)drvMod(d=>{d.p=e.f;});
+if(!persPend())drvPersPend=false;
+}
+async function drvVerRound(R,o,s){
+/* el mismo id subido a la vez por dos equipos: queda el archivo más nuevo; el otro pasa a ser otra versión o, si es igual, se borra */
+for(const [id,a] of [...R.v])while(a.length>1){
+const q=a.pop(),m=a[0];
+if(!q.x&&!m.x){
+let A=null,E=null;try{A=await drvTake(id,m.f);E=await drvTake(id,q.f);}catch(e){if(e.code&&e.code!=='gone')throw e;console.warn(e);continue;}
+if(!drvSame(A,E)){E.id=newKey('v');E.name=E.name.slice(0,54)+' (2)';const rev=drvRev();await drvPut(q.f,drvName(E.id,rev),drvDoc(E));R.v.set(E.id,[{f:q.f,r:rev,x:false,t:q.t}]);continue;}
+}
+await drvKill(q.f);
+}
+const st=drvGet(),H={},get=[],put=[],tomb=[],gone=[],kept=[];
+verRead().items.forEach(v=>{H[v.id]=drvHash(v);});
+new Set(Object.keys(H).concat([...R.v.keys()],Object.keys(st.b),Object.keys(st.x))).forEach(id=>{
+const l=id in H,b=st.b[id],x=st.x[id],r=(R.v.get(id)||[])[0];
+if(x&&!l){
+/* borrada acá: se avisa, salvo que en otro equipo la hayan cambiado después (entonces vuelve) */
+if(r&&!r.x&&r.r===x.r){tomb.push(id);return;}
+drvMod(d=>{delete d.x[id];});
+if(r&&!r.x){get.push(id);kept.push(id);}
+return;
+}
+if(x)drvMod(d=>{delete d.x[id];});
+if(!r||r.x){
+if(!l){if(b)drvMod(d=>{delete d.b[id];});}
+else if(r&&b&&H[id]===b.h)gone.push(id);
+else put.push([id,r?r.f:'']);
+return;
+}
+if(!l||!b||r.r!==b.r)get.push(id);
+else if(H[id]!==b.h)put.push([id,r.f]);
+});
+/* borradas en otro equipo y sin cambios acá */
+gone.forEach(id=>{
+const d=verRead(),v=d.items.find(x=>x.id===id);
+if(v){
+if(drvHash(v)!==H[id])return;
+d.items=d.items.filter(x=>x!==v);if(d.start===id)d.start=null;
+if(!verWrite(d,true))throw drvE('store');
+s.gone++;if(verActive&&verActive.id===id){s.goneAct=verActive.name;verDetach();}
+}
+drvMod(x=>{delete x.b[id];});
+});
+/* las que faltan acá entran mientras haya lugar, de la más nueva a la más vieja; las demás quedan solo en Drive */
+const fresh=get.filter(id=>!(id in H)).sort((p,q)=>R.v.get(p)[0].t<R.v.get(q)[0].t?1:-1),out=new Set(fresh.slice(Math.max(0,VER_MAX-verRead().items.length))),got=new Map();
+drvFull=out.size;
+await drvEach(get.filter(id=>{const k=R.v.get(id)[0].r;return !out.has(id)&&!drvSkip.has(k)&&(o.ask||!drvHeld.has(k));}),async id=>{
+try{got.set(id,await drvTake(id,R.v.get(id)[0].f));}catch(e){if(e.code&&e.code!=='gone')throw e;if(!e.code){console.warn(e);s.bad++;}}
+});
+/* un texto que repite un dato personal no entra al navegador sin preguntar, salvo que ya se haya aceptado al guardarla */
+const leak=[...got.values()].filter(v=>!v.lk&&persLeaks(v,v.name).length);
+if(leak.length){
+const yes=!!o.ask&&await drvAskYes('Hay datos personales escritos dentro del texto de '+listY(leak.map(v=>'«'+v.name+'» ('+persLeaks(v,v.name).join('; ')+')'))+'. Si seguís, eso queda guardado en este navegador. ¿Traer igual?');
+leak.forEach(v=>{if(yes){v.lk=1;return;}got.delete(v.id);(o.ask?drvSkip:drvHeld).add(R.v.get(v.id)[0].r);});
+}
+for(const [id,D] of got){
+const r=R.v.get(id)[0],now=()=>{const d=verRead(),i=d.items.findIndex(x=>x.id===id);return {d:d,i:i,v:d.items[i],ok:(i<0?undefined:drvHash(d.items[i]))===H[id]};};
+let c=now(),tw=null,only=false;const b=drvGet().b[id],h=drvHash(D);
+if(c.ok&&c.v&&(!b||H[id]!==b.h)&&!drvSame(c.v,D)){
+tw=Object.assign(clone(c.v),{id:newKey('v'),name:drvTwinName(verName(c.v))});
+if(c.d.items.length>=VER_MAX){only=true;drvFull++;await drvPut('',drvName(tw.id,drvRev()),drvDoc(tw));c=now();}
+}
+/* cambió mientras se bajaba: queda para otra vuelta */
+if(!c.ok||(c.i<0&&c.d.items.length>=VER_MAX)){drvMore=drvMore||{};continue;}
+const nm=D.name;D.name=verFree(nm,id);
+if(c.i<0)c.d.items.push(D);else c.d.items[c.i]=D;
+if(tw&&!only)c.d.items.push(tw);
+if(!verWrite(c.d,true))throw drvE('store');
+drvMod(d=>{d.b[id]={f:r.f,r:r.r,h:h};});
+if(D.name!==nm)put.push([id,r.f]);
+if(tw){
+s.twins.push({a:id,b:only?'':tw.id,n:D.name,m:tw.name});if(!only)put.push([tw.id,'']);
+/* lo que se ve en pantalla es lo de acá */
+if(verActive&&verActive.id===id){if(only)verDetach();else verActive={id:tw.id,name:tw.name,savedAt:+tw.savedAt||0};}
+}else if(H[id]!==h)s.down++;
+}
+kept.forEach(id=>{if(got.has(id))s.kept.push(got.get(id).name);});
+await drvEach(tomb,async id=>{
+await drvPut(R.v.get(id)[0].f,drvName(id,drvRev(),true),JSON.stringify({app:'editor-cv-argentina',type:'cv-version',v:1,id:id,del:true}));
+drvMod(d=>{delete d.x[id];});s.up++;
+});
+await drvEach(put,async ([id,f])=>{
+const v=verRead().items.find(x=>x.id===id);if(!v)return;
+const h=drvHash(v),rev=drvRev(),nf=await drvPut(f,drvName(id,rev),drvDoc(v));
+/* si la borraron mientras subía, queda anotada como borrada */
+const still=verRead().items.some(x=>x.id===id);
+drvMod(d=>{d[still?'b':'x'][id]=still?{f:nf,r:rev,h:h}:{f:nf,r:rev};});
+if(!still)drvMore=drvMore||{};
+s.up++;
+});
+}
+/* Pone en pantalla lo que llegó: la versión abierta se actualiza sola si no tiene cambios sin guardar */
+async function drvShow(s){
+const late=()=>{const v=verActive&&verRead().items.find(x=>x.id===verActive.id);return v&&(+v.savedAt||0)!==verActive.savedAt?v:null;};
+if(late())await drvCalm();
+const v=late();
+if(v&&!verDirty()){
+const g=verGet(v.id);
+if(g){verLoadDoc(g);verActive={id:g.id,name:g.name,savedAt:g.savedAt};verBase=verCanon(verStrip());}
+}else if(v&&drvTold!==v.id+v.savedAt){drvTold=v.id+v.savedAt;s.stale=verActive.name;}
+if(verActive){const w=verRead().items.find(x=>x.id===verActive.id);if(w)verActive.name=verName(w);}
+/* sin versiones: los datos se ponen sobre el CV de ejemplo; si hay alguna, se completan al abrirla */
+if(s.persShow){s.persShow=false;if(!verActive&&!verRead().items.length)persApply();}
+drvLists(s.up||s.down||s.gone||s.twins.length);
+}
+function drvLists(changed){
+if(changed){
+_cmpUndo=_cmpUndo&&_cmpUndo.after===lsGet(VER_KEY)?_cmpUndo:null;
+if(!$id('ver-modal').classList.contains('hidden'))verList();
+if(!$id('cmp-modal').classList.contains('hidden'))cmpRender();
+}
+verUI();
+}
+/* Una sola pestaña sincroniza a la vez */
+async function drvLock(f){
+if(!navigator.locks)return f();
+for(let i=0;i<16;i++){let ok=false;await navigator.locks.request('cvapp-drive',{ifAvailable:true},async l=>{if(l){ok=true;await f();}});if(ok)return;await drvWait(500);}
+throw drvE('lock');
+}
+/* o: user = tocó el botón, saving/save = viene de «Guardar», open = de «Abrir», ask = se le puede preguntar algo. Sin nada: en segundo plano */
+function drvSync(o){
+clearTimeout(_drvT);
+drvMore=drvMore||{};Object.keys(o||{}).forEach(k=>{if(o[k])drvMore[k]=o[k];});
+if(!drvBusy)drvBusy=(async()=>{
+const s={up:0,down:0,gone:0,bad:0,pd:false,pu:false,twins:[],kept:[],o:{}};let err=null;
+try{
+for(let i=0;drvMore&&i<6;i++){
+const q=drvMore;drvMore=null;err=null;Object.assign(s.o,q);
+try{await drvLock(()=>drvRound(q,s));await drvShow(s);}catch(e){err=e;}
+}
+drvLast=err?drvLast:Date.now();
+}finally{drvBusy=null;}
+if(drvMore){drvMore=null;drvLater();}
+drvLists(err);
+if(err){drvFail(err,s.o);return null;}
+drvErr=drvBad='';drvUI();drvTell(s);
+return s;
+})();
+drvUI();
+return drvBusy;
+}
+/* Después de un cambio que no es «Guardar» (borrar, renombrar, copiar una parte, traer un respaldo): si está conectado, sube solo */
+function drvLater(ms){if(!drvOn())return;clearTimeout(_drvT);_drvT=setTimeout(()=>{if(drvTokOk()&&navigator.onLine!==false)drvSync();else drvUI();},ms||1200);}
+/* Desde un toque en «Guardar» o «Abrir»: conecta si hace falta y sincroniza; si no se puede, queda pendiente */
+async function drvTap(o){
+if(o.open&&drvTokOk()&&Date.now()-drvLast<12000)return null;
+if(navigator.onLine===false){drvFail(drvE('net'),o);return null;}
+if(!drvTokOk()&&(drvSnooze||(navigator.userActivation&&!navigator.userActivation.isActive))){if(o.saving)drvFail(drvE('off'),o);return null;}
+if(!drvTokOk()&&!(await drvConnect(false,o)))return null;
+return drvSync(o);
+}
+/* «Guardar» con Drive: la versión ya quedó en este equipo; se sube junto con los datos personales */
+function drvSaved(name){
+persSync();if(persHas()&&persPend())drvPersPend=true;
+cfgToast((name?'Versión «'+name+'» guardada. ':'')+'Subiendo a tu Drive…',false,20000);
+return drvTap({saving:true,save:name,ask:true});
+}
+async function drvKeepBoth(v){
+if(verRead().items.length>=VER_MAX){cfgToast('«'+verName(v)+'» cambió en otro equipo y acá ya hay '+VER_MAX+' versiones. Borrá una y volvé a guardar, así quedan las dos.',true,7000);return false;}
+const n=verName(v),id=newKey('v'),m=drvTwinName(n);
+if(!(await verPut(id,m)))return false;
+drvTwins([{a:v.id,b:id,n:n,m:m}]);return true;
+}
+/* Botón «Conectar» / «Sincronizar ahora» */
+async function drvGo(pick){
+hideDlPanel();
+if(navigator.onLine===false){cfgToast('Sin internet: probá cuando vuelva la conexión.',true,3500);return null;}
+if((pick===true||!drvTokOk())&&!(await drvConnect(pick===true,{user:true})))return null;
+const s=await drvSync({user:true,ask:true});
+/* recién conectado y sin nada abierto: abre la del pin o la única; si hay varias, pregunta */
+if(s&&!verActive&&!verDirty()){
+const d=verRead(),one=d.start||(d.items.length===1?d.items[0].id:null);
+if(one){await verOpen(one,true);verSee();}else if(d.items.length)verOpenList(true);
+if(s.twins.length)drvTwins(s.twins);
+}
+return s;
+}
+const drvNoPers=()=>drvOn()&&!drvPers&&!drvLast;
+async function persGet(){return drvNoPers()?!!(await drvGo()):persLoad();}
+async function drvOff(){
+const n=drvPend().n;
+if(!(await askYes('¿Dejar de usar Google Drive en este equipo? Las versiones siguen en este navegador y en tu Drive, pero dejan de sincronizarse.'+(n||persPend()?' Hay cambios que todavía no se subieron.':'')+' Podés volver a conectarlo cuando quieras.')))return;
+drvForget();cfgToast('Listo: este equipo ya no sincroniza con tu Drive.',false,3500);
+}
+/* No se revoca el permiso en Google: es el mismo para las otras apps del proyecto */
+function drvForget(){lsDel(DRV_KEY);drvTok=null;drvMail='';drvPers=null;drvPersPend=false;drvErr=drvBad='';drvLast=0;drvFull=0;clearTimeout(_drvT);drvLists(true);}
+async function drvWipe(){
+if(!(await askYes('¿Borrar de tu Google Drive las versiones y los datos personales de CVAPP? No se puede deshacer. Las versiones siguen en los navegadores donde las abriste, y el resto de tu Drive no se toca.'+(persDirty()?' Tus datos personales quedarían solo en esta pestaña: si no los tenés en un archivo, guardalos antes con «Copia en un archivo».':''))))return;
+if(!drvTokOk()&&!(await drvConnect(false,{user:true})))return;
+drvPhase='wipe';drvUI();
+try{
+if(drvBusy)await drvBusy;
+await drvLock(async()=>{const R=await drvList();await drvEach([...R.ids],drvKill);drvForget();});
+cfgToast('Listo: se borró de tu Drive todo lo de CVAPP.',false,4000);
+}catch(e){drvFail(e,{user:true});}
+finally{drvPhase='';drvUI();}
+}
+
+/* --- Avisos y panel --- */
+function drvFail(e,o){
+o=o||{};
+if(!e.code)console.error(e);
+drvBad=e.code||'x';
+const off=navigator.onLine===false,msg=e.code?e.message:'No se pudo sincronizar: '+(e.message||e);
+/* sin internet, sin conectar o con el permiso vencido: ya lo dice el estado del panel */
+drvErr=['off','auth'].includes(e.code)||(e.code==='net'&&off)?'':msg;
+if(o.saving){
+cfgToast((o.save?'«'+o.save+'» quedó guardada en este equipo. ':'')+(off?'Sin internet: se sube a tu Drive cuando vuelva la conexión.':(e.code==='off'?'Falta subir a tu Drive: tocá «Conectar y traer lo último».':msg+' Falta subir a tu Drive.'))+(persHas()&&persPend()&&persDirty()?' No cierres esta pestaña: tus datos personales no quedan en el navegador.':''),true,8000);
+}else if(o.user||o.open)cfgToast(off?'Sin internet: ves lo guardado en este equipo.':msg,true,6000);
+drvUI();
+}
+function drvTwins(l){
+showDlPanel(l.map(x=>'«'+x.n+'» se había cambiado también en otro equipo: quedaron las dos, «'+x.n+'» y «'+x.m+'»'+(x.b?'':' (esa, solo en tu Drive: acá ya hay '+VER_MAX+')')+'.').join(' ')+' Comparalas y borrá la que no quieras.',l[0].b?[{text:'Comparar',fn:()=>cmpOpen(l[0].a,l[0].b)}]:[]);
+}
+function drvTell(s){
+const o=s.o,n=(x,a,b)=>x+' '+(x===1?a:b),both=(v,p)=>listY([v?n(v,'versión','versiones'):'',p?'tus datos personales':''].filter(Boolean)),dn=both(s.down,s.pd),up=both(s.up,s.pu),t=[];
+if(o.saving){const nm=s.twins.some(x=>x.n===o.save)&&verActive?verActive.name:o.save;t.push(o.save?'Versión «'+nm+'» guardada y subida a tu Drive.':'Tus datos personales quedaron guardados en tu Drive.');if(dn)t.push('También se trajo lo nuevo de otro equipo: '+dn+'.');}
+else if(o.user){
+if(dn)t.push('Se trajo de tu Drive: '+dn+'.');
+if(up)t.push('Se subió a tu Drive: '+up+'.');
+if(!dn&&!up&&!s.gone)t.push(s.any?'Todo al día con tu Drive.':'Conectado. En el Drive de '+(drvMail||'esta cuenta')+' todavía no hay nada guardado: si guardaste desde otro equipo, fijate que sea la misma cuenta.');
+if(!persHas()&&(s.any||up))t.push('Faltan tus datos personales: cargalos de un archivo, o completalos en el CV y guardá.');
+if(drvFull)t.push(n(drvFull,'versión quedó','versiones quedaron')+' solo en tu Drive, porque acá entran '+VER_MAX+'.');
+}else{
+if(dn)t.push('Llegó lo que guardaste en otro equipo: '+dn+'.');
+else if(up)t.push('Ya se subió a tu Drive lo que faltaba.');
+}
+if(s.gone)t.push(n(s.gone,'versión se borró','versiones se borraron')+' porque la'+(s.gone===1?' borraste':'s borraste')+' en otro equipo.'+(s.goneAct?' «'+s.goneAct+'» era la que tenías abierta: lo que ves quedó sin guardar.':''));
+if(s.kept.length)t.push(listY(s.kept.map(x=>'«'+x+'»'))+' se había cambiado en otro equipo después de borrarla acá: se conservó.');
+if(s.bad)t.push('No se pudo leer una parte de lo guardado en tu Drive.');
+if(t.length)cfgToast(t.join(' '),s.bad>0,Math.min(9000,2200+t.join(' ').length*38));
+if(s.twins.length)drvTwins(s.twins);
+else if(s.stale)showDlPanel('«'+s.stale+'» cambió en otro equipo mientras la editabas acá. Cuando guardes, van a quedar las dos: la del otro equipo y la tuya.',[]);
+}
+function drvUI(){
+if(!$id('drv-box'))return;
+const s=drvGet(),tok=drvTokOk(),off=navigator.onLine===false,n=s.on?drvPend().n:0,pp=s.on&&persPend(),c=v=>'<span class="text-amber-400">'+escHtml(v)+'</span>';
+const miss=listY([n?n+(n===1?' cambio en tus versiones':' cambios en tus versiones'):'',pp?'tus datos personales':''].filter(Boolean)),todo=miss?' '+c('Falta subir '+miss+'.'):'';
+let t,l='Conectar y traer lo último',main=true;
+if(drvPhase==='conn'){t='Esperando la ventana de Google…';l='Abrir de nuevo la ventana de Google';}
+else if(drvPhase==='wipe'){t='Borrando de tu Drive…';l='Borrando…';}
+else if(drvBusy){t='Sincronizando con tu Drive…';l='Sincronizando…';}
+else if(!s.on){t='Guardá tus versiones y tus datos personales en tu Google Drive, y seguí en el celular o en otra computadora. Van a una carpeta oculta: CVAPP no ve el resto de tu Drive.';l='Conectar con Google Drive';}
+else if(off)t='Sin internet.'+todo;
+else if(!tok)t=(drvLast?'La conexión con Google venció (dura 1 hora).':'Falta conectar en esta sesión: con un toque se trae lo último y tus datos personales.')+todo;
+else{t='<span class="text-emerald-400">Conectado</span>'+(drvMail?' con el Drive de '+escHtml(drvMail):'')+(s.at?' · '+escHtml(verWhen(s.at)):'')+'.'+todo+(drvFull?' '+(drvFull===1?'Una versión más quedó':drvFull+' versiones más quedaron')+' solo en tu Drive: acá entran '+VER_MAX+'.':'');l='Sincronizar ahora';main=!!miss;}
+if(drvErr&&!drvBusy&&!drvPhase)t='<span class="text-rose-300">'+escHtml(drvErr)+'</span> '+t;
+const busy=!!drvBusy||drvPhase==='wipe';
+[['drv-status','btn-drv'],['ver-drv-txt','ver-drv-btn']].forEach(([a,b])=>{
+const p=$id(a),q=$id(b),lab=q.querySelector('span')||q,ic=q.querySelector('i');
+if(ic)ic.classList.toggle('text-blue-400',!main);
+if(p._h!==t){p._h=t;p.innerHTML=t;}
+if(lab.textContent!==l)lab.textContent=l;
+q.disabled=busy;
+['bg-blue-600','hover:bg-blue-500','text-white'].forEach(k=>q.classList.toggle(k,main));['bg-slate-800','hover:bg-slate-700','text-slate-200','border','border-slate-700'].forEach(k=>q.classList.toggle(k,!main));
+});
+$id('drv-links').classList.toggle('hidden',!s.on||busy);
+}
+/* Lo nuevo de otro equipo llega solo mientras haya permiso: al volver a la pestaña, al recuperar internet y cada un minuto */
+const drvBack=()=>{if(document.visibilityState==='visible'&&drvOn()&&drvTokOk()&&!drvBusy&&!drvPhase&&drvBad!=='place'&&navigator.onLine!==false&&Date.now()-drvLast>12000)drvSync();else drvUI();};
+document.addEventListener('visibilitychange',drvBack);window.addEventListener('focus',drvBack);window.addEventListener('offline',drvUI);
+window.addEventListener('online',()=>{drvErr=drvBad='';if(drvOn()&&drvTokOk())drvSync();else drvUI();});
+setInterval(drvBack,60000);
+/* El acceso de Google se carga antes del primer toque: si no, el navegador puede bloquear la ventana */
+window.addEventListener('load',()=>{if(navigator.onLine!==false)setTimeout(()=>drvGis().catch(()=>{}),900);});
 
 /* --- Comparar dos versiones y copiar una sección a otras --- */
 const CMP_SECS=[['jobTitle','Titular'],['contact','Contacto: qué datos se muestran'],['profile','Perfil'],['experience','Experiencia'],['education','Educación'],['courses','Cursos y certificaciones'],['skillsHard','Habilidades técnicas'],['skillsSoft','Competencias'],['languages','Idiomas'],['references','Referencias: cuáles se muestran'],['orden','Orden, títulos, íconos y espaciado'],['formato','Diseño, letra y colores']];
@@ -4305,10 +4836,10 @@ h+=escHtml(t)+' ';
 });
 return (on?h+'</mark>':h)||'<span class="text-slate-500">(vacío)</span>';
 }
-function cmpOpen(){
+function cmpOpen(ida,idb){
 const d=verRead();if(d.items.length<2)return;
 const l=d.items.slice().sort((x,y)=>(+y.savedAt||0)-(+x.savedAt||0)),opt=l.map(v=>'<option value="'+v.id+'">'+escHtml(verName(v))+'</option>').join('');
-const a=$id('cmp-a'),b=$id('cmp-b'),pa=a.value,pb=b.value,has=x=>l.some(v=>v.id===x);
+const a=$id('cmp-a'),b=$id('cmp-b'),pa=ida||a.value,pb=idb||b.value,has=x=>l.some(v=>v.id===x);
 a.innerHTML=opt;b.innerHTML=opt;
 a.value=has(pa)?pa:(verActive&&has(verActive.id)?verActive.id:l[0].id);
 b.value=has(pb)&&pb!==a.value?pb:l.find(v=>v.id!==a.value).id;
@@ -4380,7 +4911,7 @@ verPatchScreen(src,c.key);
 /* lo guardado y lo que está en pantalla recibieron el mismo cambio */
 verBase=verCanon(b);verActive.savedAt=now;
 const v=d.items.find(x=>x.id===verActive.id);
-checkPageOverflow();setTimeout(()=>{const e=verRead(),w=e.items.find(x=>x.id===v.id);if(w&&!verDirty()&&w.pages!==pageCount()){w.pages=pageCount();const was=_cmpUndo&&_cmpUndo.after===lsGet(VER_KEY);if(verWrite(e)&&was)_cmpUndo.after=lsGet(VER_KEY);}},400);
+checkPageOverflow();setTimeout(()=>{const e=verRead(),w=e.items.find(x=>x.id===v.id);if(w&&!verDirty()&&w.pages!==pageCount()){w.pages=pageCount();const was=_cmpUndo&&_cmpUndo.after===lsGet(VER_KEY);if(verWrite(e,true)&&was)_cmpUndo.after=lsGet(VER_KEY);}},400);
 }
 _cmpUndo=undo;
 uiClose('copy-modal');cmpRender();verList();verUI();
@@ -4390,7 +4921,7 @@ function cmpUndo(){
 const u=_cmpUndo;if(!u)return;
 if(lsGet(VER_KEY)!==u.after){_cmpUndo=null;cmpRender();cfgToast('Ya no se puede deshacer: las versiones cambiaron después de esa copia.',true,4000);return;}
 if(!lsSet(VER_KEY,u.raw)){cfgToast('No se pudo deshacer.',true);return;}
-_cmpUndo=null;
+_cmpUndo=null;drvLater();
 if(u.active&&verActive&&verActive.id===u.active){verPatchScreen(u.screen,u.key);verBase=u.base;verActive.savedAt=u.at;}
 cmpRender();verList();verUI();cfgToast('Copia deshecha.');
 }
