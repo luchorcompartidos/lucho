@@ -7,7 +7,8 @@ import { fileURLToPath } from 'url';
 const T = path.dirname(fileURLToPath(import.meta.url)) + '/';
 // CVAPP_DIR=carpeta: prueba el CVAPP.html de otra carpeta (ej. la versión anterior, para comparar)
 const LUCHO = path.resolve(process.env.CVAPP_DIR || path.resolve(T, '../..')) + '/';
-export const opts = { noTtf: false, noFonts: false };
+// base: 'https://cvapp.test/' da un contexto seguro (acceso a archivos del navegador, IndexedDB); init: función que corre antes que la página
+export const opts = { noTtf: false, noFonts: false, base: 'http://cvapp.test/', init: null };
 function ctype(p) {
   if (p.endsWith('.js') || p.endsWith('.mjs')) return 'text/javascript';
   if (p.endsWith('.css')) return 'text/css';
@@ -29,7 +30,7 @@ export async function open(file = 'CVAPP.html', viewport = { width: 1400, height
     const send = (p, extra) => route.fulfill({ status: 200, body: fs.readFileSync(p), headers: Object.assign({ 'content-type': ctype(p), 'access-control-allow-origin': '*' }, extra || {}) });
     const nf = () => route.fulfill({ status: 404, body: 'nf', headers: { 'access-control-allow-origin': '*' } });
     let m;
-    if (u.startsWith('http://cvapp.test/')) return send(LUCHO + u.slice(18).split('?')[0]);
+    if ((m = u.match(/^https?:\/\/cvapp\.test\/([^?]*)/))) return send(LUCHO + m[1]);
     if (u.startsWith('https://cdn.tailwindcss.com')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: `window.tailwind={config:{}};(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(tw)};document.head.appendChild(s);})();` });
     if (u.startsWith('https://fonts.googleapis.com/css2')) return route.fulfill({ status: 200, contentType: 'text/css', body: ff('Inter', 'inter', [300, 400, 500, 600, 700]) + ff('Roboto', 'roboto', [300, 400, 500, 700]) });
     if ((m = u.match(/fonts\.gstatic\.com\/(.+)$/))) return send(T + 'fonts/' + m[1]);
@@ -44,10 +45,11 @@ export async function open(file = 'CVAPP.html', viewport = { width: 1400, height
     if (u.includes('images.unsplash.com')) return send(T + 'photo.jpg');
     return route.abort();
   });
+  if (opts.init) await ctx.addInitScript(opts.init);
   const page = await ctx.newPage();
   page.on('pageerror', e => console.log('PAGEERR', e.message));
   page.on('console', msg => { if (['error', 'warning'].includes(msg.type())) console.log('CONSOLE', msg.type(), msg.text().slice(0, 300)); });
-  await page.goto('http://cvapp.test/' + file);
+  await page.goto(opts.base + file);
   await page.waitForTimeout(1500);
   return { browser, ctx, page };
 }

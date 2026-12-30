@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.24.3">
+<meta name="app-version" content="v0.24.4">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,6 +119,27 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 </div>
 
 <div class="flex-1 overflow-y-auto p-4 space-y-6">
+
+<div id="ver-panel" class="space-y-2 p-3 rounded-xl border border-blue-500/40 bg-blue-950/20">
+<div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold uppercase tracking-wider text-blue-300">Mis versiones</span><span id="ver-count" class="text-[11px] text-slate-400"></span></div>
+<p id="ver-current" class="text-xs text-slate-300 leading-snug" style="overflow-wrap:anywhere"></p>
+<div class="grid grid-cols-2 gap-2 text-xs">
+<button id="btn-ver-save" onclick="verSave()" class="px-2.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium flex items-center justify-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-floppy-disk"></i><span>Guardar</span></button>
+<button id="btn-ver-new" onclick="verSaveAs()" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg font-medium flex items-center justify-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-plus text-blue-400"></i><span>Guardar como nueva</span></button>
+</div>
+<button onclick="verOpenList()" class="w-full px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-folder-open text-blue-400"></i><span>Abrir, comparar y respaldar</span></button>
+<div class="pt-2 border-t border-blue-500/20 space-y-2">
+<div class="text-xs font-semibold uppercase tracking-wider text-blue-300">Mis datos personales</div>
+<p id="pers-status" class="text-[11px] text-slate-400 leading-snug" style="overflow-wrap:anywhere"></p>
+<div class="grid grid-cols-2 gap-2 text-xs">
+<button id="btn-pers-load" onclick="persLoad()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-user-check text-emerald-400"></i><span>Cargar mis datos</span></button>
+<button id="btn-pers-save" onclick="persSave()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-file-arrow-down text-emerald-400"></i><span>Guardar en mi archivo</span></button>
+</div>
+<div id="pers-file-row" class="hidden flex items-center gap-3 text-[11px]"><button onclick="persLoad(true)" class="text-blue-400 hover:text-blue-300 underline">Elegir otro archivo</button><button onclick="persForget()" class="text-slate-400 hover:text-slate-200 underline">Olvidar cuál es</button></div>
+<input type="file" id="import-pers-file" accept=".json,application/json" class="hidden">
+<input type="file" id="import-ver-file" accept=".json,application/json" class="hidden" onchange="verRestore(event)">
+</div>
+</div>
 
 <div class="space-y-2">
 <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Historial del Editor</label>
@@ -248,8 +269,8 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 <div class="space-y-2 pt-2 border-t border-slate-800">
 <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Exportar / Importar Datos del CV</label>
 <div class="grid grid-cols-2 gap-2 text-xs">
-<button onclick="exportCV()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-file-export text-blue-400"></i> EXPORTAR Datos Personales</button>
-<button onclick="document.getElementById('import-file').click()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-file-import text-blue-400"></i> IMPORTAR Datos Personales</button>
+<button onclick="exportCV()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-file-export text-blue-400"></i> EXPORTAR Datos del CV</button>
+<button onclick="document.getElementById('import-file').click()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-file-import text-blue-400"></i> IMPORTAR Datos del CV</button>
 </div>
 <input type="file" id="import-file" accept=".json,application/json,text/plain" class="hidden" onchange="importCV(event)">
 </div>
@@ -303,6 +324,10 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 </div>
 
 <div id="sticky-bars" class="no-print sticky top-0 left-0 z-30 w-full max-w-[210mm] bg-slate-950 pt-2 pb-2 flex flex-col gap-2">
+<div id="pers-bar" class="hidden bg-amber-950 border border-amber-500/60 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2" role="status">
+<span id="pers-bar-txt" class="text-xs text-amber-200 leading-snug flex-1" style="min-width:12rem"></span>
+<button onclick="persLoad()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition">Cargar mis datos</button>
+</div>
 <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-3">
 <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Historial del CV</span>
 <div class="flex gap-2">
@@ -353,6 +378,62 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 </div>
 </div>
 </main>
+
+<div id="ver-modal" class="no-print hidden fixed inset-0 items-center justify-center bg-black/60 p-3" style="z-index:41" role="dialog" aria-modal="true" aria-labelledby="ver-title">
+<div class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-2xl w-full p-5 text-slate-200 flex flex-col" style="max-height:92vh">
+<div class="flex items-start justify-between gap-3 mb-1"><p id="ver-title" class="text-sm font-semibold"></p><button onclick="uiClose('ver-modal')" class="text-slate-400 hover:text-white px-2 -mt-1" title="Cerrar" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
+<p id="ver-sub" class="text-xs text-slate-400 leading-relaxed mb-3"></p>
+<div id="ver-list" class="overflow-y-auto space-y-2 pr-1"></div>
+<div class="flex flex-wrap items-center gap-2 pt-4 mt-3 border-t border-slate-800">
+<button id="btn-ver-cmp" onclick="cmpOpen()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-code-compare text-blue-400"></i> Comparar</button>
+<button id="btn-ver-bak" onclick="verBackup()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed"><i class="fa-solid fa-file-arrow-down text-blue-400"></i> Respaldar todas</button>
+<button onclick="document.getElementById('import-ver-file').click()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition"><i class="fa-solid fa-file-arrow-up text-blue-400"></i> Traer un respaldo</button>
+<button id="ver-close" onclick="uiClose('ver-modal')" class="ml-auto px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">Cerrar</button>
+</div>
+</div>
+</div>
+
+<div id="cmp-modal" class="no-print hidden fixed inset-0 items-center justify-center bg-black/60 p-3" style="z-index:42" role="dialog" aria-modal="true" aria-label="Comparar versiones">
+<div class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-5xl w-full p-5 text-slate-200 flex flex-col" style="height:92vh">
+<div class="flex items-start justify-between gap-3 mb-3"><p class="text-sm font-semibold">Comparar versiones</p><button onclick="uiClose('cmp-modal')" class="text-slate-400 hover:text-white px-2 -mt-1" title="Cerrar" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>
+<div class="grid grid-cols-2 gap-3 mb-2">
+<select id="cmp-a" onchange="cmpRender()" aria-label="Primera versión" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg p-2"></select>
+<select id="cmp-b" onchange="cmpRender()" aria-label="Segunda versión" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg p-2"></select>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><p id="cmp-note" class="text-[11px] text-slate-400 leading-snug flex-1" style="min-width:14rem"></p><button id="cmp-undo" onclick="cmpUndo()" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition"><i class="fa-solid fa-rotate-left"></i> Deshacer la última copia</button></div>
+<div id="cmp-body" class="overflow-y-auto space-y-2 pr-1 flex-1"></div>
+</div>
+</div>
+
+<div id="copy-modal" class="no-print hidden fixed inset-0 items-center justify-center bg-black/60 p-4" style="z-index:43" role="dialog" aria-modal="true" aria-labelledby="copy-title">
+<div class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-sm w-full p-5 text-slate-200">
+<p id="copy-title" class="text-sm font-semibold leading-snug mb-1"></p>
+<p class="text-xs text-slate-400 leading-relaxed mb-3">Esa parte se reemplaza en las versiones que marques. Se puede deshacer desde Comparar.</p>
+<div id="copy-list" class="space-y-1.5 mb-4 overflow-y-auto" style="max-height:45vh"></div>
+<div class="flex justify-end gap-2"><button onclick="uiClose('copy-modal')" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">Cancelar</button><button id="copy-ok" onclick="cmpCopyRun()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition disabled:opacity-40">Copiar</button></div>
+</div>
+</div>
+
+<div id="name-modal" class="no-print hidden fixed inset-0 items-center justify-center bg-black/60 p-4" style="z-index:44" role="dialog" aria-modal="true" aria-labelledby="name-title">
+<form onsubmit="event.preventDefault();nameOk();" class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-sm w-full p-5 text-slate-200">
+<label id="name-title" for="name-input" class="text-sm font-semibold block mb-1"></label>
+<p class="text-xs text-slate-400 leading-relaxed mb-3">Por ejemplo, el puesto y el rubro. No pongas tu nombre: esto queda guardado en el navegador.</p>
+<input id="name-input" type="text" maxlength="60" autocomplete="off" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-lg p-2 mb-4">
+<div class="flex justify-end gap-2"><button type="button" onclick="uiClose('name-modal')" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">Cancelar</button><button class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition">Guardar</button></div>
+</form>
+</div>
+
+<div id="gate-modal" class="no-print hidden fixed inset-0 items-center justify-center bg-black/60 p-4" style="z-index:44" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+<div class="bg-slate-900 border border-amber-500/60 rounded-xl shadow-2xl max-w-sm w-full p-5 text-slate-200">
+<p id="gate-title" class="text-sm font-semibold mb-1">Antes de exportar</p>
+<p id="gate-txt" class="text-xs text-slate-300 leading-relaxed mb-4"></p>
+<div class="flex flex-wrap justify-end gap-2">
+<button onclick="gateAns(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">Cancelar</button>
+<button onclick="gateAns(true)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">Exportar igual</button>
+<button onclick="gateLoad()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold transition">Cargar mis datos</button>
+</div>
+</div>
+</div>
 
 <div id="reset-modal" class="no-print hidden fixed inset-0 z-50 items-center justify-center bg-black/60 p-4">
 <div class="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-w-sm w-full p-5 text-slate-200">
@@ -504,12 +585,12 @@ ${langItems()}
 </div>
 <div class="col-span-8 flex flex-col">
 <div class="border-b-2 border-[var(--cv-primary-color)] pb-2 mb-4">
-<h1 contenteditable="true" onblur="cvState.fullName = this.innerText" class="text-[1.85em] font-bold text-[var(--cv-primary-color)] leading-tight tracking-tight">${cvState.fullName}</h1>
+<h1 contenteditable="true" onblur="cvState.fullName = this.innerText" class="text-[1.85em] font-bold text-[var(--cv-primary-color)] leading-tight tracking-tight">${nl2br(cvState.fullName)}</h1>
 <h2 contenteditable="true" onblur="cvState.jobTitle = this.innerText.trimEnd()" class="text-[1.1em] font-semibold text-slate-700 mt-0.5">${nl2br(cvState.jobTitle)}</h2>
 </div>
 <div class="cv-section-gap page-break-inside-avoid">
 <h3 class="text-[1.05em] font-bold uppercase tracking-wider text-[var(--cv-primary-color)] pb-0.5 border-b border-slate-200 mb-1.5 flex items-center gap-1.5" data-sec="profile">${secInner('profile','fa-solid fa-user text-xs','Perfil Profesional')}</h3>
-<p contenteditable="true" onblur="cvState.profileSummary = this.innerText" class="text-[0.92em] text-slate-700 text-justify leading-relaxed">${cvState.profileSummary}</p>
+<p contenteditable="true" onblur="cvState.profileSummary = this.innerText" class="text-[0.92em] text-slate-700 text-justify leading-relaxed">${nl2br(cvState.profileSummary)}</p>
 </div>
 <div class="cv-section-gap">
 <div class="flex justify-between items-center border-b border-slate-200 pb-0.5 mb-2">
@@ -521,12 +602,12 @@ ${cvState.experience.map((exp,idx)=>`
 <div class="editable-item page-break-inside-avoid border-l-2 border-[var(--cv-primary-color)] pl-3 py-0.5" data-id="${exp.id}">
 <div class="item-actions no-print">${expMoveBtns(exp,idx)}<button onclick="removeExperience('${exp.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Eliminar ítem"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
 <div class="flex justify-between items-baseline">
-<h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="font-bold text-[0.98em] text-slate-800">${exp.role}</h4>
-<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="text-[0.82em] font-semibold text-slate-500 shrink-0 ml-2">${exp.period}</span>
+<h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="font-bold text-[0.98em] text-slate-800">${nl2br(exp.role)}</h4>
+<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="text-[0.82em] font-semibold text-slate-500 shrink-0 ml-2">${nl2br(exp.period)}</span>
 </div>
 <div class="flex justify-between text-[0.88em] font-medium text-[var(--cv-primary-color)] mb-1">
-<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)">${exp.company}</span>
-<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-400 font-normal text-[0.95em]">${exp.location}</span>
+<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)">${nl2br(exp.company)}</span>
+<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-400 font-normal text-[0.95em]">${nl2br(exp.location)}</span>
 </div>
 <div contenteditable="true" onblur="updateExpItem('${exp.id}', 'description', cleanDesc(this.innerHTML))" class="text-[0.9em] text-slate-600 leading-snug space-y-0.5">${exp.description}</div>
 </div>`).join('')}
@@ -542,12 +623,12 @@ ${cvState.education.map((edu)=>`
 <div class="editable-item page-break-inside-avoid">
 <div class="item-actions no-print"><button onclick="removeEducation('${edu.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Eliminar"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
 <div class="flex justify-between items-baseline">
-<h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="font-bold text-[0.95em] text-slate-800">${edu.degree}</h4>
-<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)" class="text-[0.82em] font-semibold text-slate-500 shrink-0 ml-2">${edu.period}</span>
+<h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="font-bold text-[0.95em] text-slate-800">${nl2br(edu.degree)}</h4>
+<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)" class="text-[0.82em] font-semibold text-slate-500 shrink-0 ml-2">${nl2br(edu.period)}</span>
 </div>
 <div class="flex justify-between text-[0.88em] text-slate-600">
-<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)">${edu.institution}</span>
-<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)" class="font-medium text-slate-500">${edu.status}</span>
+<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)">${nl2br(edu.institution)}</span>
+<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)" class="font-medium text-slate-500">${nl2br(edu.status)}</span>
 </div>
 </div>`).join('')}
 </div>
@@ -561,8 +642,8 @@ ${cvState.education.map((edu)=>`
 ${cvState.courses.map((crs)=>`
 <div class="editable-item flex justify-between items-center">
 <div class="item-actions no-print"><button onclick="removeCourse('${crs.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
-<div><span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'title', this.innerText)" class="font-semibold text-slate-800">${crs.title}</span> – <span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'institution', this.innerText)" class="text-slate-600">${crs.institution}</span></div>
-<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'year', this.innerText)" class="text-[0.85em] font-medium text-slate-500">${crs.year}</span>
+<div><span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'title', this.innerText)" class="font-semibold text-slate-800">${nl2br(crs.title)}</span> – <span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'institution', this.innerText)" class="text-slate-600">${nl2br(crs.institution)}</span></div>
+<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'year', this.innerText)" class="text-[0.85em] font-medium text-slate-500">${nl2br(crs.year)}</span>
 </div>`).join('')}
 </div>
 </div>
@@ -575,9 +656,9 @@ ${cvState.courses.map((crs)=>`
 ${cvState.references.map((ref)=>`
 <div class="editable-item bg-slate-50 p-2 rounded border border-slate-200">
 <div class="item-actions no-print"><button onclick="removeReference('${ref.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
-<div contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'name', this.innerText)" class="font-bold text-slate-800">${ref.name}</div>
-<div contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'title', this.innerText)" class="text-slate-600 text-[0.9em]">${ref.title}</div>
-<div contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'contact', this.innerText)" class="text-[0.85em] text-slate-500 italic mt-0.5">${ref.contact}</div>
+<div contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'name', this.innerText)" class="font-bold text-slate-800">${nl2br(ref.name)}</div>
+<div contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'title', this.innerText)" class="text-slate-600 text-[0.9em]">${nl2br(ref.title)}</div>
+<div contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'contact', this.innerText)" class="text-[0.85em] text-slate-500 italic mt-0.5">${nl2br(ref.contact)}</div>
 </div>`).join('')}
 </div>
 </div>
@@ -591,7 +672,7 @@ return `
 <div class="flex items-center gap-5 border-b-2 border-[var(--cv-primary-color)] pb-3 mb-4">
 ${cvState.showPhoto?`<img src="${cvState.photoUrl}" alt="Foto Perfil" class="w-24 h-24 object-cover rounded-full border-2 border-[var(--cv-primary-color)] shrink-0 shadow">`:''}
 <div class="flex-1">
-<h1 contenteditable="true" onblur="cvState.fullName = this.innerText" class="text-[1.9em] font-bold text-[var(--cv-primary-color)] leading-tight">${cvState.fullName}</h1>
+<h1 contenteditable="true" onblur="cvState.fullName = this.innerText" class="text-[1.9em] font-bold text-[var(--cv-primary-color)] leading-tight">${nl2br(cvState.fullName)}</h1>
 <h2 contenteditable="true" onblur="cvState.jobTitle = this.innerText.trimEnd()" class="text-[1.15em] font-semibold text-slate-700">${nl2br(cvState.jobTitle)}</h2>
 <div class="flex flex-wrap gap-x-3 gap-y-1 text-[0.85em] text-slate-600 mt-2">
 ${contactRows1()}
@@ -600,7 +681,7 @@ ${contactRows1()}
 </div>
 <div class="cv-section-gap page-break-inside-avoid">
 <h3 class="text-[1.05em] font-bold uppercase tracking-wider text-[var(--cv-primary-color)] pb-0.5 border-b border-slate-300 mb-1.5 flex items-center gap-1.5" data-sec="profile">${secInner('profile','fa-solid fa-user text-xs','Perfil Profesional')}</h3>
-<p contenteditable="true" onblur="cvState.profileSummary = this.innerText" class="text-[0.92em] text-slate-700 text-justify leading-relaxed">${cvState.profileSummary}</p>
+<p contenteditable="true" onblur="cvState.profileSummary = this.innerText" class="text-[0.92em] text-slate-700 text-justify leading-relaxed">${nl2br(cvState.profileSummary)}</p>
 </div>
 <div class="cv-section-gap">
 <div class="flex justify-between items-center border-b border-slate-300 pb-0.5 mb-2">
@@ -612,12 +693,12 @@ ${cvState.experience.map((exp,idx)=>`
 <div class="editable-item page-break-inside-avoid" data-id="${exp.id}">
 <div class="item-actions no-print">${expMoveBtns(exp,idx)}<button onclick="removeExperience('${exp.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
 <div class="flex justify-between items-baseline">
-<h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="font-bold text-[0.98em] text-slate-800">${exp.role}</h4>
-<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="text-[0.82em] font-semibold text-slate-500">${exp.period}</span>
+<h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="font-bold text-[0.98em] text-slate-800">${nl2br(exp.role)}</h4>
+<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="text-[0.82em] font-semibold text-slate-500">${nl2br(exp.period)}</span>
 </div>
 <div class="flex justify-between text-[0.88em] font-medium text-[var(--cv-primary-color)] mb-1">
-<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)">${exp.company}</span>
-<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-400 font-normal">${exp.location}</span>
+<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)">${nl2br(exp.company)}</span>
+<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-400 font-normal">${nl2br(exp.location)}</span>
 </div>
 <div contenteditable="true" onblur="updateExpItem('${exp.id}', 'description', cleanDesc(this.innerHTML))" class="text-[0.9em] text-slate-600 leading-snug">${exp.description}</div>
 </div>`).join('')}
@@ -633,11 +714,11 @@ ${cvState.experience.map((exp,idx)=>`
 ${cvState.education.map((edu)=>`
 <div class="editable-item page-break-inside-avoid">
 <div class="item-actions no-print"><button onclick="removeEducation('${edu.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
-<h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="font-bold text-[0.92em] text-slate-800">${edu.degree}</h4>
-<div class="text-[0.85em] text-slate-600" contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)">${edu.institution}</div>
+<h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="font-bold text-[0.92em] text-slate-800">${nl2br(edu.degree)}</h4>
+<div class="text-[0.85em] text-slate-600" contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)">${nl2br(edu.institution)}</div>
 <div class="flex justify-between text-[0.8em] text-slate-500 font-medium">
-<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)">${edu.period}</span>
-<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)">${edu.status}</span>
+<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)">${nl2br(edu.period)}</span>
+<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)">${nl2br(edu.status)}</span>
 </div>
 </div>`).join('')}
 </div>
@@ -668,7 +749,7 @@ ${cvState.showSoftInOneCol?`<div>
 ${cvState.courses.map((crs)=>`
 <div class="editable-item">
 <div class="item-actions no-print"><button onclick="removeCourse('${crs.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
-<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'title', this.innerText)" class="font-semibold text-slate-800">${crs.title}</span> (${crs.year})
+<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'title', this.innerText)" class="font-semibold text-slate-800">${nl2br(crs.title)}</span> (${nl2br(crs.year)})
 </div>`).join('')}
 </div>
 </div>
@@ -678,7 +759,7 @@ ${cvState.courses.map((crs)=>`
 ${cvState.references.map((ref)=>`
 <div class="editable-item">
 <div class="item-actions no-print"><button onclick="removeReference('${ref.id}')" class="text-rose-500 hover:text-rose-700 p-1"><i class="fa-solid fa-trash-can text-xs"></i></button></div>
-<span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'name', this.innerText)" class="font-bold">${ref.name}</span> – <span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'title', this.innerText)" class="text-slate-600">${ref.title}</span>
+<span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'name', this.innerText)" class="font-bold">${nl2br(ref.name)}</span> – <span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'title', this.innerText)" class="text-slate-600">${nl2br(ref.title)}</span>
 </div>`).join('')}
 </div>
 </div>
@@ -691,7 +772,7 @@ ${cvState.references.map((ref)=>`
 function atsSep(){return '<span class="mx-1.5 text-slate-400">|</span><wbr>';}
 /* Contacto: un dato por renglón y sin separadores, así un lector de CV no los mezcla entre sí ni con el titular */
 function atsContact(){
-return contactVisible().filter(it=>it.type!=='birth').map(it=>`<div class="row-item contact-row relative w-fit max-w-full"><span data-ct="${it.type}" contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)" style="white-space:pre-line">${escHtml(it.value)}</span>${contactActions(it)}</div>`).join('');
+return contactVisible().filter(it=>it.type!=='birth').map(it=>`<div class="row-item contact-row relative w-fit max-w-full"><span data-ct="${it.type}" contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)" style="white-space:pre-line">${nl2br(escHtml(it.value))}</span>${contactActions(it)}</div>`).join('');
 }
 /* Titular del formato ATS: los puestos separados con «|» se muestran con «/», porque el «|» es el separador típico del contacto y un lector de CV
    podría tomar un puesto por uno de esos datos. En los datos queda el «|» que se escribió (lo usan los otros formatos).
@@ -713,12 +794,12 @@ if(document.activeElement!==el)el.innerHTML=atsTitle(cvState.jobTitle);
 }
 function atsInline(arr,type){
 const hard=type==='hard';
-return arr.map((sk,i)=>`<span class="row-item ats-inline inline-block${hard?' skill-chip':''}"${hard?` data-skill-idx="${i}"`:''}><span contenteditable="true" onblur="updateSkill('${type}', ${i}, stripTrailComma(this.innerText))">${escHtml(sk)}${i<arr.length-1?',':''}</span><span class="row-actions no-print">${hard?'<span class="skill-grip" title="Arrastrar para cambiar el orden" aria-label="Arrastrar para reordenar"><i class="fa-solid fa-grip-vertical text-[9px]"></i></span>':''}<button onclick="removeSkill('${type}', ${i})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-xmark text-[10px]"></i></button></span></span>`).join(' ');
+return arr.map((sk,i)=>`<span class="row-item ats-inline inline-block${hard?' skill-chip':''}"${hard?` data-skill-idx="${i}"`:''}><span contenteditable="true" onblur="updateSkill('${type}', ${i}, stripTrailComma(this.innerText))">${nl2br(escHtml(sk))}${i<arr.length-1?',':''}</span><span class="row-actions no-print">${hard?'<span class="skill-grip" title="Arrastrar para cambiar el orden" aria-label="Arrastrar para reordenar"><i class="fa-solid fa-grip-vertical text-[9px]"></i></span>':''}<button onclick="removeSkill('${type}', ${i})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-xmark text-[10px]"></i></button></span></span>`).join(' ');
 }
 function atsLangs(){
-return cvState.languages.map((lang,idx)=>(idx?atsSep():'')+`<span class="row-item ats-inline inline-block"><span class="font-semibold" contenteditable="true" onblur="updateLanguage(${idx}, 'name', this.innerText)">${escHtml(lang.name)}</span>: <span contenteditable="true" onblur="updateLanguage(${idx}, 'level', this.innerText)">${escHtml(lang.level)}</span><span class="row-actions no-print"><button onclick="removeLanguage(${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-trash-can text-[10px]"></i></button></span></span>`).join('');
+return cvState.languages.map((lang,idx)=>(idx?atsSep():'')+`<span class="row-item ats-inline inline-block"><span class="font-semibold" contenteditable="true" onblur="updateLanguage(${idx}, 'name', this.innerText)">${nl2br(escHtml(lang.name))}</span>: <span contenteditable="true" onblur="updateLanguage(${idx}, 'level', this.innerText)">${nl2br(escHtml(lang.level))}</span><span class="row-actions no-print"><button onclick="removeLanguage(${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-trash-can text-[10px]"></i></button></span></span>`).join('');
 }
-function stripTrailComma(t){return String(t==null?'':t).replace(/\s*,\s*$/,'');}
+function stripTrailComma(t){return String(t==null?'':t).replace(/\n+$/,'').replace(/\s*,\s*$/,'');}
 const MONTHS_ES={ene:1,enero:1,feb:2,febrero:2,mar:3,marzo:3,abr:4,abril:4,may:5,mayo:5,jun:6,junio:6,jul:7,julio:7,ago:8,agosto:8,sep:9,sept:9,set:9,septiembre:9,setiembre:9,oct:10,octubre:10,nov:11,noviembre:11,dic:12,diciembre:12};
 function periodToNumeric(t){
 let v=String(t==null?'':t);
@@ -748,7 +829,7 @@ experience:()=>`<div class="cv-section-gap">
 ${cvState.experience.map((exp,idx)=>`
 <div class="editable-item page-break-inside-avoid" data-id="${exp.id}">
 <div class="item-actions no-print">${expMoveBtns(exp,idx)}${del('removeExperience',exp.id)}</div>
-<div class="text-[0.95em] leading-snug mb-1"><h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="inline font-bold text-slate-800">${exp.role}</h4>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)" class="font-medium text-[var(--cv-primary-color)]">${exp.company}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-600">${exp.location}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="whitespace-nowrap font-semibold text-slate-600">${exp.period}</span></div>
+<div class="text-[0.95em] leading-snug mb-1"><h4 contenteditable="true" onblur="updateExpItem('${exp.id}', 'role', this.innerText)" class="inline font-bold text-slate-800">${nl2br(exp.role)}</h4>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'company', this.innerText)" class="font-medium text-[var(--cv-primary-color)]">${nl2br(exp.company)}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'location', this.innerText)" class="text-slate-600">${nl2br(exp.location)}</span>${atsSep()}<span contenteditable="true" onblur="updateExpItem('${exp.id}', 'period', this.innerText)" class="whitespace-nowrap font-semibold text-slate-600">${nl2br(exp.period)}</span></div>
 <div contenteditable="true" onblur="updateExpItem('${exp.id}', 'description', cleanDesc(this.innerHTML))" class="text-[0.9em] text-slate-700 leading-snug space-y-0.5">${exp.description}</div>
 </div>`).join('')}
 </div>
@@ -761,7 +842,7 @@ education:()=>`<div class="cv-section-gap">
 ${cvState.education.map(edu=>`
 <div class="editable-item page-break-inside-avoid">
 <div class="item-actions no-print">${del('removeEducation',edu.id)}</div>
-<div class="text-[0.92em] leading-snug"><h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="inline font-bold text-slate-800">${edu.degree}</h4>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)" class="text-slate-700">${edu.institution}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)" class="whitespace-nowrap font-semibold text-slate-600">${edu.period}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)" class="text-slate-600">${edu.status}</span></div>
+<div class="text-[0.92em] leading-snug"><h4 contenteditable="true" onblur="updateEduItem('${edu.id}', 'degree', this.innerText)" class="inline font-bold text-slate-800">${nl2br(edu.degree)}</h4>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'institution', this.innerText)" class="text-slate-700">${nl2br(edu.institution)}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'period', this.innerText)" class="whitespace-nowrap font-semibold text-slate-600">${nl2br(edu.period)}</span>${atsSep()}<span contenteditable="true" onblur="updateEduItem('${edu.id}', 'status', this.innerText)" class="text-slate-600">${nl2br(edu.status)}</span></div>
 </div>`).join('')}
 </div>
 </div>`,
@@ -773,7 +854,7 @@ courses:()=>`<div class="cv-section-gap page-break-inside-avoid">
 ${cvState.courses.map(crs=>`
 <div class="editable-item">
 <div class="item-actions no-print">${del('removeCourse',crs.id)}</div>
-<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'title', this.innerText)" class="font-semibold text-slate-800">${crs.title}</span>${atsSep()}<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'institution', this.innerText)" class="text-slate-700">${crs.institution}</span>${atsSep()}<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'year', this.innerText)" class="font-medium text-slate-600">${crs.year}</span>
+<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'title', this.innerText)" class="font-semibold text-slate-800">${nl2br(crs.title)}</span>${atsSep()}<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'institution', this.innerText)" class="text-slate-700">${nl2br(crs.institution)}</span>${atsSep()}<span contenteditable="true" onblur="updateCourseItem('${crs.id}', 'year', this.innerText)" class="font-medium text-slate-600">${nl2br(crs.year)}</span>
 </div>`).join('')}
 </div>
 </div>`,
@@ -785,7 +866,7 @@ references:()=>`<div class="cv-section-gap page-break-inside-avoid">
 ${cvState.references.map(ref=>`
 <div class="editable-item">
 <div class="item-actions no-print">${del('removeReference',ref.id)}</div>
-<span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'name', this.innerText)" class="font-bold text-slate-800">${ref.name}</span> – <span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'title', this.innerText)" class="text-slate-700">${ref.title}</span> – <span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'contact', this.innerText)" class="text-slate-600">${ref.contact}</span>
+<span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'name', this.innerText)" class="font-bold text-slate-800">${nl2br(ref.name)}</span> – <span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'title', this.innerText)" class="text-slate-700">${nl2br(ref.title)}</span> – <span contenteditable="true" onblur="updateReferenceItem('${ref.id}', 'contact', this.innerText)" class="text-slate-600">${nl2br(ref.contact)}</span>
 </div>`).join('')}
 </div>
 </div>`,
@@ -807,13 +888,13 @@ const contact=atsContact();
 return `
 <div class="max-w-full">
 <div class="border-b-2 border-[var(--cv-primary-color)] pb-2 mb-4">
-<h1 contenteditable="true" onblur="cvState.fullName = this.innerText" class="text-[1.9em] font-bold text-[var(--cv-primary-color)] leading-tight">${cvState.fullName}</h1>
+<h1 contenteditable="true" onblur="cvState.fullName = this.innerText" class="text-[1.9em] font-bold text-[var(--cv-primary-color)] leading-tight">${nl2br(cvState.fullName)}</h1>
 <h2 contenteditable="true" onblur="saveAtsTitle(this)" class="ats-title text-[1.1em] font-semibold text-slate-800">${atsTitle(cvState.jobTitle)}</h2>
 ${contact?`<div class="ats-contact text-[0.88em] text-slate-700 mt-1.5 leading-snug">${contact}</div>`:''}
 </div>
 <div class="cv-section-gap page-break-inside-avoid">
 <h3 class="${H}" data-sec="profile">${secInner('profile','','Perfil Profesional')}</h3>
-<p contenteditable="true" onblur="cvState.profileSummary = this.innerText" class="text-[0.92em] text-slate-700 text-left leading-relaxed">${cvState.profileSummary}</p>
+<p contenteditable="true" onblur="cvState.profileSummary = this.innerText" class="text-[0.92em] text-slate-700 text-left leading-relaxed">${nl2br(cvState.profileSummary)}</p>
 </div>
 ${body}
 </div>`;
@@ -951,10 +1032,11 @@ n.style.top=Math.max(8,r&&r.bottom>0&&r.bottom<innerHeight-60?r.bottom+8:8)+'px'
 n.style.opacity='1';clearTimeout(n._h);n._h=setTimeout(()=>{n.style.opacity='0';},PRINT_NOTICE_MS);
 }
 const PRINT_NOTICE_DELAY=1000,PRINT_NOTICE_MS=6500;
-function triggerPrint(ev){
+async function triggerPrint(ev){
+const btn=ev&&ev.currentTarget;
+if(!(await persGate()))return;
 const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')||(window.matchMedia&&matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<900);
 if(!mobile){window.print();return;}
-const btn=ev&&ev.currentTarget;
 setTimeout(()=>showPrintNotice(btn),PRINT_NOTICE_DELAY);
 setTimeout(()=>window.print(),PRINT_NOTICE_DELAY+PRINT_NOTICE_MS);
 }
@@ -1237,23 +1319,23 @@ return two?`<i class="${T.ic} ${T.col} w-4 text-center shrink-0 leading-none tex
 function contactRows2(){
 return contactVisible().map(it=>{
 const T=ctype(it);
-return `<div class="row-item contact-row relative flex items-center gap-2 ${T.row||''}">${contactMark(it,T,true)}<span data-ct="${it.type}" contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)" class="min-w-0 ${FIT_TYPES.includes(it.type)?'':(T.brk?'break-all':'')}"${FIT_TYPES.includes(it.type)?' data-fit="1" style="white-space:nowrap;flex:1 1 0;overflow:hidden"':' style="white-space:pre-line"'}>${escHtml(it.value)}</span>${contactActions(it)}</div>`;
+return `<div class="row-item contact-row relative flex items-center gap-2 ${T.row||''}">${contactMark(it,T,true)}<span data-ct="${it.type}" contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)" class="min-w-0 ${FIT_TYPES.includes(it.type)?'':(T.brk?'break-all':'')}"${FIT_TYPES.includes(it.type)?' data-fit="1" style="white-space:nowrap;flex:1 1 0;overflow:hidden"':' style="white-space:pre-line"'}>${nl2br(escHtml(it.value))}</span>${contactActions(it)}</div>`;
 }).join('');
 }
 function contactRows1(){
 return contactVisible().filter(it=>ctype(it).one).map(it=>{
 const T=ctype(it);
-return `<span class="row-item flex items-center gap-1 ${it.type==='cuil'?'font-medium':''}">${contactMark(it,T,false)}<span contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)">${escHtml(it.value)}</span>${contactActions(it)}</span>`;
+return `<span class="row-item flex items-center gap-1 ${it.type==='cuil'?'font-medium':''}">${contactMark(it,T,false)}<span contenteditable="true" onblur="updateContactValue('${it.id}', this.innerText)">${nl2br(escHtml(it.value))}</span>${contactActions(it)}</span>`;
 }).join('');
 }
 function hardChips(cls){
-return cvState.skillsHard.map((skill,idx)=>`<span class="row-item skill-chip inline-block ${cls}" data-skill-idx="${idx}"><span contenteditable="true" onblur="updateSkill('hard', ${idx}, this.innerText)">${escHtml(skill)}</span><span class="row-actions no-print ml-3 relative"><span class="skill-grip" title="Arrastrar para cambiar el orden" aria-label="Arrastrar para reordenar"><i class="fa-solid fa-grip-vertical text-[9px]"></i></span><button onclick="removeSkill('hard', ${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-xmark text-[10px]"></i></button></span></span>`).join('');
+return cvState.skillsHard.map((skill,idx)=>`<span class="row-item skill-chip inline-block ${cls}" data-skill-idx="${idx}"><span contenteditable="true" onblur="updateSkill('hard', ${idx}, this.innerText)">${nl2br(escHtml(skill))}</span><span class="row-actions no-print ml-3 relative"><span class="skill-grip" title="Arrastrar para cambiar el orden" aria-label="Arrastrar para reordenar"><i class="fa-solid fa-grip-vertical text-[9px]"></i></span><button onclick="removeSkill('hard', ${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-xmark text-[10px]"></i></button></span></span>`).join('');
 }
 function softItems(){
-return cvState.skillsSoft.map((skill,idx)=>`<li class="row-item"><span contenteditable="true" onblur="updateSkill('soft', ${idx}, this.innerText)">${escHtml(skill)}</span><span class="row-actions no-print ml-3"><button onclick="removeSkill('soft', ${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-trash-can text-[10px]"></i></button></span></li>`).join('');
+return cvState.skillsSoft.map((skill,idx)=>`<li class="row-item"><span contenteditable="true" onblur="updateSkill('soft', ${idx}, this.innerText)">${nl2br(escHtml(skill))}</span><span class="row-actions no-print ml-3"><button onclick="removeSkill('soft', ${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-trash-can text-[10px]"></i></button></span></li>`).join('');
 }
 function langItems(){
-return cvState.languages.map((lang,idx)=>`<div class="row-item"><span class="font-semibold" contenteditable="true" onblur="updateLanguage(${idx}, 'name', this.innerText)">${escHtml(lang.name)}</span>: <span class="text-slate-600" contenteditable="true" onblur="updateLanguage(${idx}, 'level', this.innerText)">${escHtml(lang.level)}</span><span class="row-actions no-print ml-3"><button onclick="removeLanguage(${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-trash-can text-[10px]"></i></button></span></div>`).join('');
+return cvState.languages.map((lang,idx)=>`<div class="row-item"><span class="font-semibold" contenteditable="true" onblur="updateLanguage(${idx}, 'name', this.innerText)">${nl2br(escHtml(lang.name))}</span>: <span class="text-slate-600" contenteditable="true" onblur="updateLanguage(${idx}, 'level', this.innerText)">${nl2br(escHtml(lang.level))}</span><span class="row-actions no-print ml-3"><button onclick="removeLanguage(${idx})" class="text-rose-500 hover:text-rose-700" title="Eliminar ítem"><i class="fa-solid fa-trash-can text-[10px]"></i></button></span></div>`).join('');
 }
 
 function updateContactValue(id,val){const it=cvState.contactItems.find(x=>x.id===id);if(it)it.value=val;}
@@ -1450,8 +1532,10 @@ function pickContactType(t){closeTypePicker();addContactItem(t);}
    que no nacen de un clic (por ejemplo, un segundo archivo disparado por un temporizador, o uno que
    termina de generarse varios segundos después del clic). El bloqueo queda activo en esa pestaña hasta
    recargarla y la página no puede detectarlo. Por eso: (1) cada archivo se descarga desde un clic propio,
-   (2) se ofrece "Descargar de nuevo" y (3) antes de exportar se guarda una copia TEMPORAL de los datos
-   personales en sessionStorage (se borra al cerrar la pestaña) para poder restaurarlos tras recargar. */
+   (2) se ofrece "Descargar de nuevo" y (3) antes de exportar se guarda una copia TEMPORAL del CV en
+   sessionStorage (se borra al cerrar la pestaña) para poder restaurarlo tras recargar.
+   Desde la v0.24.4 esa copia va SIN datos personales (nombre, contacto, foto y referencias): se vuelven
+   a cargar desde el archivo de «Mis datos personales». Si un texto del CV repite uno, no se guarda copia. */
 const RECOV_KEY='cvRecoveryBackup',RECOV_MAX_MS=60*60*1000;
 function ssSet(k,v){try{sessionStorage.setItem(k,v);return true;}catch(e){return false;}}
 function ssGet(k){try{return sessionStorage.getItem(k);}catch(e){return null;}}
@@ -1459,28 +1543,44 @@ function ssDel(k){try{sessionStorage.removeItem(k);}catch(e){}}
 function saveRecoveryBackup(reason){
 try{
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-const content=JSON.parse(snap(CV_KEYS));
-const data={app:'editor-cv-argentina',version:2,exportedAt:new Date().toISOString(),content:content};
-const ph=(typeof cvState.photoUrl==='string'&&cvState.photoUrl.indexOf('data:image/')===0&&cvState.photoUrl.length<1500000)?cvState.photoUrl:null;
-const rec={savedAt:Date.now(),reason:reason||'',data:data,photo:ph};
-if(!ssSet(RECOV_KEY,JSON.stringify(rec))){rec.photo=null;ssSet(RECOV_KEY,JSON.stringify(rec));}
-}catch(e){}
+persSync();
+const doc=verStrip();
+if(persLeaks(doc,'').length){ssDel(RECOV_KEY);return;}
+ssSet(RECOV_KEY,JSON.stringify({v:2,savedAt:Date.now(),reason:reason||'',doc:doc,active:verActive?verActive.id:null}));
+}catch(e){console.warn(e);}
 }
 function clearRecoveryBackup(){ssDel(RECOV_KEY);}
-function checkRecoveryBackup(){
-const raw=ssGet(RECOV_KEY);if(!raw)return;
-let rec,data;
-try{rec=JSON.parse(raw);data=normalizeImport(rec.data);}catch(e){ssDel(RECOV_KEY);return;}
+/* Lee la copia. Las de versiones anteriores de la app tenían datos personales: esas se borran en el acto y solo siguen en memoria mientras se pregunta */
+function takeRecoveryBackup(){
+const raw=ssGet(RECOV_KEY);if(!raw)return null;
+let rec=null;try{rec=JSON.parse(raw);}catch(e){}
+if(!rec||rec.v!==2)ssDel(RECOV_KEY);
+if(!rec)return null;
+try{
 const age=Date.now()-(+rec.savedAt||0);
-if(!(age>=0&&age<RECOV_MAX_MS)){ssDel(RECOV_KEY);return;}
-const mins=Math.round(age/60000);
-showConfirm('Se encontró una copia de recuperación de tus datos personales, guardada '+(mins<1?'hace menos de 1 minuto':'hace '+mins+' min')+' durante una exportación que pudo no completarse. ¿Querés restaurarla? Sí = restaurar. No = descartar la copia.',()=>{
-Object.keys(data).forEach(k=>{cvState[k]=data[k];});
-if(typeof rec.photo==='string'&&rec.photo.indexOf('data:image/')===0)cvState.photoUrl=rec.photo;
-ssDel(RECOV_KEY);renderCV();cfgToast('Datos personales restaurados.');
-},()=>{ssDel(RECOV_KEY);});
+if(!(age>=0&&age<RECOV_MAX_MS)){ssDel(RECOV_KEY);return null;}
+const o={mins:Math.round(age/60000),active:rec.active};
+if(rec.v===2)o.doc=verCleanDoc(rec.doc);
+else{o.data=normalizeImport(rec.data);if(typeof rec.photo==='string'&&persPhotoOk(rec.photo))o.photo=rec.photo;}
+return o;
+}catch(e){ssDel(RECOV_KEY);return null;}
 }
-window.addEventListener('load',()=>setTimeout(checkRecoveryBackup,700));
+function askRecovery(rec,onNo){
+showConfirm('Se encontró una copia de recuperación del CV, guardada '+(rec.mins<1?'hace menos de 1 minuto':'hace '+rec.mins+' min')+' durante una exportación que pudo no completarse.'+(rec.doc?' No incluye tus datos personales: se cargan después desde tu archivo.':'')+' ¿Querés restaurarla? Sí = restaurar. No = descartar la copia.',()=>{
+ssDel(RECOV_KEY);
+if(rec.doc){
+const v=rec.active&&verGet(rec.active);
+verLoadDoc(rec.doc);
+verActive=v?{id:v.id,name:v.name,savedAt:v.savedAt}:null;verBase=v?verCanon(v):null;
+verUI();persAuto();
+}else{
+Object.keys(rec.data).forEach(k=>{cvState[k]=rec.data[k];});
+if(rec.photo)cvState.photoUrl=rec.photo;
+renderCV();
+}
+cfgToast('CV restaurado.');
+},()=>{ssDel(RECOV_KEY);if(onNo)onNo();});
+}
 
 let _dlPanelEl=null,_dlPanelTimer=null;
 function hideDlPanel(){clearTimeout(_dlPanelTimer);if(_dlPanelEl){_dlPanelEl.remove();_dlPanelEl=null;}}
@@ -1504,7 +1604,7 @@ setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 function offerDownloadHelp(blob,name,extra,msg){
 const acts=[{text:'Descargar de nuevo',fn:()=>triggerDownload(blob,name),close:false}].concat(extra||[],[{text:'Ya la tengo (borrar copia temporal)',fn:clearRecoveryBackup}]);
-showDlPanel(msg||('Si la descarga de "'+name+'" no comenzó o no se abrió el cuadro para guardar, tocá "Descargar de nuevo". Si ves el aviso de descargas bloqueadas en la barra de direcciones del navegador, elegí Permitir. Tus datos están respaldados temporalmente por si hay que recargar la página.'),acts);
+showDlPanel(msg||('Si la descarga de "'+name+'" no comenzó o no se abrió el cuadro para guardar, tocá "Descargar de nuevo". Si ves el aviso de descargas bloqueadas en la barra de direcciones del navegador, elegí Permitir. El contenido del CV, sin tus datos personales, queda respaldado un rato por si hay que recargar la página.'),acts);
 }
 
 /* ===== Exportar / Importar (JSON) ===== */
@@ -1623,6 +1723,7 @@ let data;
 try{data=normalizeImport(JSON.parse(reader.result));}
 catch(err){alert('No se pudo importar: '+(err instanceof SyntaxError?'el archivo no es un JSON válido.':err.message));return;}
 showConfirm("Se reemplazará todo el texto actual del CV por el contenido del archivo '"+file.name+"'. Podés revertirlo con el botón Deshacer del CV. ¿Continuar?",()=>{
+verDetach();
 Object.keys(data).forEach(k=>{cvState[k]=data[k];});
 renderCV();
 });
@@ -2094,6 +2195,7 @@ const clone=v=>JSON.parse(JSON.stringify(v));
 function resetAllData(){
 showConfirm('¿Restablecer todos los datos cargados (textos, listas, foto) a los valores iniciales? No se modifica ninguna configuración.',()=>{
 if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+verDetach();
 DATA_KEYS.forEach(k=>{
 let init=clone(INITIAL[k]);
 if(k==='contactItems'){
@@ -2125,8 +2227,10 @@ const sync=()=>{if(typeof el.onblur==='function')el.onblur.call(el);};
 sync();recordCV();
 window._enterField=el.getAttribute('onblur');
 window._enterPending=el;
-const done=()=>{if(window._enterPending!==el)return;window._enterPending=null;sync();recordCV();hist.cv.merge=true;};
+const done=()=>{if(window._enterPending!==el)return;window._enterPending=null;const c=hist.cv.cur;sync();recordCV();hist.cv.merge=hist.cv.cur!==c;};
 el.addEventListener('input',done,{once:true});
+/* Siempre un <br>: el navegador armaba un bloque por renglón y, al volver a dibujar, un renglón en blanco pasaba a ser dos */
+if(!e.isComposing&&!el.getAttribute('onkeydown')&&document.queryCommandSupported&&document.queryCommandSupported('insertLineBreak')){e.preventDefault();document.execCommand('insertLineBreak');}
 setTimeout(done,50);
 },true);
 /* recordCV con "fusión": el texto tipeado tras un Enter se une a ese mismo paso */
@@ -2213,10 +2317,10 @@ cfgToast('Configuración del Editor importada.');
 };
 reader.readAsText(file);
 }
-/* Genera los 2 archivos: Datos Personales y Configuración del Editor */
+/* Genera los 2 archivos: Datos del CV y Configuración del Editor */
 function exportAll(){
 const r=exportCV({silent:true});
-offerDownloadHelp(r.blob,r.name,[{text:'Descargar configuración del Editor',fn:()=>exportEditorConfig({silent:true})}],'Se generó el archivo de datos personales. Los navegadores bloquean las descargas automáticas múltiples, así que el segundo archivo (configuración del Editor) se descarga con su propio botón. Si la primera descarga no comenzó, tocá "Descargar de nuevo".');
+offerDownloadHelp(r.blob,r.name,[{text:'Descargar configuración del Editor',fn:()=>exportEditorConfig({silent:true})}],'Se generó el archivo de datos del CV. Los navegadores bloquean las descargas automáticas múltiples, así que el segundo archivo (configuración del Editor) se descarga con su propio botón. Si la primera descarga no comenzó, tocá "Descargar de nuevo".');
 }
 
 /* ===== Configuración guardada en memoria (localStorage) ===== */
@@ -2863,7 +2967,7 @@ return [heading('contact',SEC.contact)].concat(items.map(it=>P([R(txtDecode(it.v
 skillsHard:()=>cvState.skillsHard.length?[heading('skillsHard',SEC.skillsHard)].concat(ats?[P([R(cvState.skillsHard.map(x=>txtDecode(x)).join(', '),{...asz(.9),color:dark})],{keepLines:true,spacing:asp(0,0,.9,1.625)})]:cvState.skillsHard.map(s=>P([R('▪  '+txtDecode(s),{size:Math.round(B*0.92),color:dark})],{spacing:sp(0,40)}))):[],
 skillsSoft:()=>cvState.skillsSoft.length?[heading('skillsSoft',SEC.skillsSoft)].concat(ats?[P([R(cvState.skillsSoft.map(x=>txtDecode(x)).join(', '),{...asz(.9),color:dark})],{keepLines:true,spacing:asp(0,0,.9,1.625)})]:cvState.skillsSoft.map(s=>P([R('•  '+txtDecode(s),{size:Math.round(B*0.9),color:dark})],{spacing:sp(0,40)}))):[],
 languages:()=>cvState.languages.length?[heading('languages',SEC.languages)].concat(ats?[P([].concat(...cvState.languages.map((l,i)=>(i?[SEPR(Math.round(B*0.9))]:[]).concat([R(txtDecode(l.name),{bold:true,...asz(.9),color:dark}),R(': '+txtDecode(l.level),{...asz(.9),color:gray})]))),{keepLines:true,spacing:asp(0,0,.9,1.625)})]:cvState.languages.map(l=>P([R(txtDecode(l.name),{bold:true,size:Math.round(B*0.9),color:dark}),R(': '+txtDecode(l.level),{size:Math.round(B*0.9),color:gray})],{spacing:sp(0,40)}))):[],
-profile:()=>cvState.profileSummary?[heading('profile',SEC.profile,true),P([R(txtDecode(cvState.profileSummary),{...(ats?asz(.92):{size:Math.round(B*0.92)}),color:'334155'})],{alignment:ats?D.AlignmentType.LEFT:D.AlignmentType.JUSTIFIED,spacing:ats?asp(0,0,.92,1.625):sp(0,60)})]:[],
+profile:()=>cvState.profileSummary?[heading('profile',SEC.profile,true),P(txtDecode(cvState.profileSummary).trimEnd().split(/\r?\n/).map((l,i)=>R(l,{...(ats?asz(.92):{size:Math.round(B*0.92)}),color:'334155',...(i?{break:1}:{})})),{alignment:ats?D.AlignmentType.LEFT:D.AlignmentType.JUSTIFIED,spacing:ats?asp(0,0,.92,1.625):sp(0,60)})]:[],
 experience:()=>{
 if(!cvState.experience.length)return [];
 const out=[heading('experience',SEC.experience)];
@@ -3023,6 +3127,7 @@ if(!found.length)throw new Error('no se encontró texto para importar. Si el PDF
 const how=res.exact?'El PDF fue generado por esta app: se recupera exactamente.':'Lectura aproximada: revisá el resultado y corregí lo que haga falta.';
 const what=full?'todo el contenido del CV y su formato (diseño, fuente, tamaño, colores, orden de secciones'+(res.photo?', foto':'')+')':'todo el texto del CV (se mantiene tu formato actual)';
 showConfirm('Se reemplazará '+what+" por lo leído de '"+fname+"'. Se encontró: "+found.join(', ')+'. '+how+(res.notes&&res.notes.length?' '+res.notes.join(' '):'')+' Podés revertirlo con Deshacer. ¿Continuar?',()=>{
+verDetach();
 Object.keys(data).forEach(k=>{cvState[k]=data[k];});
 cvState.sectionSpacing={};cvState.expSpacing={};
 if(full){
@@ -3600,6 +3705,8 @@ let _saving=false;
 async function saveCVAs(fmt){
 closeSaveMenu();
 if(_saving)return;
+if(!(await persGate()))return;
+if(_saving)return;
 saveRecoveryBackup('guardar '+fmt);
 _saving=true;
 const btn=document.getElementById('btn-save-cv'),lbl=btn&&btn.querySelector('.lbl');
@@ -3634,6 +3741,659 @@ document.getElementById('save-menu-list').classList.toggle('hidden');
 }
 function closeSaveMenu(){const m=document.getElementById('save-menu-list');if(m)m.classList.add('hidden');}
 document.addEventListener('click',e=>{if(!e.target.closest('#save-menu'))closeSaveMenu();});
+
+/* ===== Mis versiones y Mis datos personales (v0.24.4) =====
+   En el navegador (localStorage, clave VER_KEY) quedan hasta 10 versiones del CV con su contenido y su formato, SIN datos
+   personales: ni nombre, ni valores del contacto, ni foto, ni referencias. De cada dato de contacto y de cada referencia se
+   guarda solo un «lugar» {k,tipo,ícono}: qué dato va ahí, no qué dice. La memoria del navegador se comparte entre todas las
+   apps de luchorcompartidos.github.io: por eso no puede haber datos personales.
+   Los datos personales van en un archivo del usuario; al cargarlo viven solo en memoria (cvPers) mientras la pestaña está abierta.
+   De ese archivo se recuerda cuál es (IndexedDB guarda el permiso de acceso, no lo que dice), para releerlo con un toque. */
+const VER_KEY='cvVersiones',VER_MAX=10;
+const PH_NAME='[Nombre y apellido]',PH_REF={name:'[Nombre de la referencia]',title:'[Puesto y empresa]',contact:'[Contacto]'};
+const NEW_REF={name:'Nombre del Referente',title:'Puesto & Empresa',contact:'email@ejemplo.com'};
+const PH_PHOTO='data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><rect width="400" height="400" fill="#cbd5e1"/><circle cx="200" cy="155" r="70" fill="#f8fafc"/><path d="M60 400c0-95 60-150 140-150s140 55 140 150z" fill="#f8fafc"/></svg>');
+const phContact=t=>'['+(CONTACT_TYPES[t]||CONTACT_TYPES.other).label+']';
+const $id=id=>document.getElementById(id);
+let verActive=null,verBase=null,verStartMode=false;
+let cvPers={fullName:'',photo:'',contacts:[],references:[]},persSaved=null,persFromFile=false,persHandle=null,persBad=false,persFileName='';
+const askYes=msg=>new Promise(r=>showConfirm(msg,()=>r(true),()=>r(false)));
+const newKey=p=>p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const okKey=k=>typeof k==='string'&&/^[\w:-]{0,60}$/.test(k)?k:'';
+
+/* --- Lugares: marcas para lo que no es un dato personal real --- '' = [entre corchetes] · 'ej:n' = CV de ejemplo · 'ph' = texto inicial · '0' = vacío */
+const sameRef=(a,b)=>a.name===b.name&&a.title===b.title&&a.contact===b.contact;
+function ctMark(it){
+const v=String(it.value==null?'':it.value);
+if(!v.trim())return '0';
+if(v===phContact(it.type))return '';
+const i=INITIAL.contactItems.findIndex(x=>x.type===it.type&&x.value===v);if(i>=0)return 'ej:'+i;
+if(v===CONTACT_TYPES[it.type].ph)return 'ph';
+return null;
+}
+function refMark(r){
+if(!(r.name+r.title+r.contact).trim())return '0';
+if(sameRef(r,PH_REF))return '';
+const i=INITIAL.references.findIndex(x=>sameRef(x,r));if(i>=0)return 'ej:'+i;
+if(sameRef(r,NEW_REF))return 'ph';
+return null;
+}
+const realKey=k=>!!k&&k!=='0'&&k!=='ph'&&k.indexOf('ej:')!==0;
+const ctValue=(k,t)=>k==='0'?'':(k==='ph'?CONTACT_TYPES[t].ph:(k.indexOf('ej:')===0&&INITIAL.contactItems[+k.slice(3)]&&INITIAL.contactItems[+k.slice(3)].type===t?INITIAL.contactItems[+k.slice(3)].value:phContact(t)));
+const refValue=k=>{const r=k==='0'?{name:'',title:'',contact:''}:(k==='ph'?NEW_REF:(k.indexOf('ej:')===0&&INITIAL.references[+k.slice(3)]||PH_REF));return {name:r.name,title:r.title,contact:r.contact};};
+
+/* --- Datos personales en memoria --- */
+const persHas=()=>!!(cvPers.fullName||cvPers.photo||cvPers.contacts.length||cvPers.references.length);
+const persCore=()=>JSON.stringify([cvPers.fullName,cvPers.contacts,cvPers.references]);
+const persDirty=()=>persHas()&&!(persSaved&&persSaved.photo===cvPers.photo&&persSaved.core===persCore());
+const persMarkSaved=()=>{persSaved={photo:cvPers.photo,core:persCore()};};
+let _persSync=false;
+/* Pasa a memoria los datos personales que se ven en pantalla (los de ejemplo y los que están sin completar, no) y le pone a cada uno su clave */
+function persSync(){
+if(_persSync||hist.cv.cur===null)return;
+_persSync=true;
+try{
+recordCV();
+const S=cvState,P=cvPers;
+if(String(S.fullName||'').trim()&&S.fullName!==PH_NAME&&S.fullName!==INITIAL.fullName)P.fullName=S.fullName;
+if(S.photoUrl&&S.photoUrl!==PH_PHOTO&&S.photoUrl!==INITIAL.photoUrl)P.photo=S.photoUrl;
+const put=(it,pool,mark,same,vals,pre)=>{
+if(mark!==null){if(!(mark===''&&realKey(it.k)))it.k=mark;return;}
+let e=realKey(it.k)?pool.find(x=>x.k===it.k&&(x.type===it.type)):null;
+if(!e)e=pool.find(x=>same(x,it));
+if(!e){e={k:realKey(it.k)&&!pool.some(x=>x.k===it.k)?it.k:newKey(pre)};pool.push(e);}
+Object.assign(e,vals);it.k=e.k;
+};
+S.contactItems.forEach(it=>put(it,P.contacts,ctMark(it),(a,b)=>a.type===b.type&&a.value===b.value,{type:it.type,value:it.value},it.type));
+S.references.forEach(r=>put(r,P.references,refMark(r),sameRef,{name:r.name,title:r.title,contact:r.contact},'ref'));
+hist.cv.cur=snap(CV_KEYS);
+}finally{_persSync=false;}
+}
+/* A cada lugar le busca su dato: por clave, por ser el mismo valor y, si no, el primero libre del mismo tipo */
+function persMatch(items,pool,sameType,same){
+const used=new Set(),res=items.map(()=>null);
+const pass=f=>items.forEach((it,i)=>{if(res[i])return;const e=pool.find(x=>!used.has(x)&&f(x,it));if(e){res[i]=e;used.add(e);}});
+pass((x,it)=>realKey(it.k)&&x.k===it.k&&sameType(x,it));pass(same);pass(sameType);
+return res;
+}
+/* Completa un estado (el actual o un paso del historial) con los datos personales cargados */
+function persFill(o){
+const P=cvPers;
+if(P.fullName)o.fullName=P.fullName;
+if(P.contacts.length||persFromFile){
+const m=persMatch(o.contactItems,P.contacts,(x,it)=>x.type===it.type,(x,it)=>x.type===it.type&&x.value===it.value);
+o.contactItems.forEach((it,i)=>{if(m[i]){it.value=m[i].value;it.k=m[i].k;}else if(persFromFile&&String(ctMark(it)).indexOf('ej:')===0){it.value=phContact(it.type);}});
+}
+if(P.references.length||persFromFile){
+const m=persMatch(o.references,P.references,()=>true,sameRef);
+o.references.forEach((r,i)=>{if(m[i])Object.assign(r,{name:m[i].name,title:m[i].title,contact:m[i].contact,k:m[i].k});else if(persFromFile&&String(refMark(r)).indexOf('ej:')===0)Object.assign(r,PH_REF);});
+}
+return o;
+}
+function persApply(){
+const S=cvState,P=cvPers;
+const demo=!verActive&&S.contactItems.every(it=>ctMark(it)!==null)&&S.references.every(r=>refMark(r)!==null);
+if(P.photo)S.photoUrl=P.photo;else if(S.photoUrl===INITIAL.photoUrl)S.photoUrl=PH_PHOTO;
+if(demo){
+/* sobre el CV de ejemplo: entran todos los datos del archivo y se van los de ejemplo */
+if(P.fullName)S.fullName=P.fullName;
+if(P.contacts.length)S.contactItems=P.contacts.map((c,i)=>({id:'ct_p'+i,type:c.type,value:c.value,icon:true,k:c.k}));
+S.references=P.references.map((r,i)=>({id:'ref_p'+i,name:r.name,title:r.title,contact:r.contact,k:r.k}));
+S.hiddenSections=S.hiddenSections.filter(k=>k!=='references'&&k!=='contact');
+if(!S.references.length)S.hiddenSections.push('references');
+}else if(verActive){
+/* con una versión abierta no es un paso del historial: Deshacer no debe volver a dejar el CV sin nombre */
+const fix=j=>{const o=JSON.parse(j);persFill(o);return JSON.stringify(o);};
+recordCV();
+hist.cv.past=hist.cv.past.map(fix);hist.cv.future=hist.cv.future.map(fix);
+persFill(S);hist.cv.cur=snap(CV_KEYS);
+}else persFill(S);
+renderCV();
+}
+const persPhotoOk=v=>typeof v==='string'&&(/^data:image\/[a-z.+-]+;base64,[A-Za-z0-9+\/=]+$/i.test(v)||/^https:\/\/[^\s"'<>]+$/.test(v));
+const persTxt=(v,n)=>String(v==null?'':v).replace(/\r\n?/g,'\n').replace(/[\u0000-\u0009\u000b-\u001f]/g,' ').slice(0,n||300);
+/* Lee el archivo de datos personales. También acepta una exportación de «Datos del CV»: toma de ahí nombre, contacto y referencias */
+function persParse(txt){
+const d=JSON.parse(txt);
+if(!d||typeof d!=='object'||d.app!=='editor-cv-argentina')throw new Error('no es un archivo de CVAPP.');
+if(d.type==='cv-versiones')throw new Error('es el respaldo de tus versiones, que no tiene datos personales. Usá «Traer un respaldo».');
+if(d.type==='editor-config')throw new Error('es la configuración del Editor, no tus datos.');
+const own=d.type==='cv-datos-personales',src=own?d:(d.content||{});
+const seen=new Set(),key=(k,p)=>{k=okKey(k);if(!realKey(k)||seen.has(k))k=newKey(p);seen.add(k);return k;};
+const arr=v=>Array.isArray(v)?v.slice(0,50).filter(x=>x&&typeof x==='object'):[];
+const P={fullName:cleanText(persTxt(src.fullName,200)),photo:persPhotoOk(src.photo)?src.photo:'',
+contacts:arr(own?src.contacts:src.contactItems).map(c=>{const t=hasType(c.type)?c.type:'other';return {k:key(own?c.k:'',t),type:t,value:persTxt(c.value)};}).filter(c=>c.value.trim()&&c.value!==phContact(c.type)),
+references:arr(src.references).map(r=>({k:key(own?r.k:'','ref'),name:cleanText(persTxt(r.name)),title:cleanText(persTxt(r.title)),contact:cleanText(persTxt(r.contact))}))};
+if(P.fullName===PH_NAME)P.fullName='';
+if(!P.fullName&&!P.contacts.length&&!P.photo)throw new Error('no tiene datos personales.');
+return {pers:P,own:own};
+}
+function persJson(){return JSON.stringify({app:'editor-cv-argentina',type:'cv-datos-personales',version:1,savedAt:new Date().toISOString(),fullName:cvPers.fullName,photo:cvPers.photo,contacts:cvPers.contacts,references:cvPers.references},null,1);}
+/* IndexedDB: solo guarda CUÁL es el archivo (el permiso de acceso del navegador) */
+function idbKV(mode,fn){return new Promise((res,rej)=>{
+const q=indexedDB.open('cvapp',1);
+q.onupgradeneeded=()=>q.result.createObjectStore('kv');
+q.onerror=()=>rej(q.error);
+q.onsuccess=()=>{const db=q.result,t=db.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=()=>{db.close();res(r&&r.result);};t.onerror=t.onabort=()=>{db.close();rej(t.error);};};
+});}
+async function persRemember(h){
+persHandle=h;persBad=false;persFileName=h?h.name:'';
+try{await idbKV('readwrite',s=>h?s.put(h,'archivoDatos'):s.delete('archivoDatos'));}catch(e){console.warn(e);}
+}
+async function persForget(){await persRemember(null);verUI();cfgToast('Listo: CVAPP ya no recuerda cuál es tu archivo. El archivo no se borró.',false,3500);}
+const PERS_TYPES=[{description:'Mis datos personales (CVAPP)',accept:{'application/json':['.json']}}];
+function persInput(){return new Promise(res=>{const i=$id('import-pers-file');i.value='';i.onchange=()=>res(i.files[0]||null);i.oncancel=()=>res(null);i.click();});}
+function persTake(txt,name,h){
+let r;
+try{r=persParse(txt);}catch(e){cfgToast('No se pudo cargar «'+name+'»: '+(e instanceof SyntaxError?'no es un archivo de datos de CVAPP.':e.message),true,6000);return false;}
+cvPers=r.pers;persFromFile=true;persSaved=null;
+if(r.own){persMarkSaved();if(h)persRemember(h);if(!h)persFileName=name;}
+persApply();verUI();
+cfgToast('Datos personales cargados. Están solo en esta pestaña.',false,3500);
+return true;
+}
+async function persLoad(pick){
+if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+if(verActive)persSync();
+if(persDirty()&&!(await askYes('Hay datos personales que todavía no guardaste en tu archivo. Si cargás uno, se reemplazan por los del archivo. ¿Continuar?')))return false;
+if(!pick&&persHandle&&!persBad){
+try{
+let p=await persHandle.queryPermission({mode:'read'});
+if(p!=='granted')p=await persHandle.requestPermission({mode:'read'});
+if(p!=='granted'){cfgToast('El navegador no dio permiso para leer «'+persFileName+'».',true,4000);return false;}
+return persTake(await (await persHandle.getFile()).text(),persFileName,persHandle);
+}catch(e){console.warn(e);persBad=true;cfgToast('No se pudo leer «'+persFileName+'» (¿lo moviste o le cambiaste el nombre?). Elegilo de nuevo con «Cargar mis datos».',true,6000);}
+}
+if(window.showOpenFilePicker){
+try{const [h]=await showOpenFilePicker({types:PERS_TYPES});return persTake(await (await h.getFile()).text(),h.name,h);}
+catch(e){if(e&&e.name==='AbortError')return false;console.warn(e);}
+}
+const f=await persInput();
+return f?persTake(await f.text(),f.name,null):false;
+}
+/* Al abrir una versión: si el navegador ya tiene el permiso dado, los datos se cargan solos */
+async function persAuto(){
+if(persFromFile||persHas()||!persHandle)return;
+try{if(await persHandle.queryPermission({mode:'read'})==='granted'&&!persHas())persTake(await (await persHandle.getFile()).text(),persFileName,persHandle);}catch(e){console.warn(e);}
+}
+async function persSave(){
+if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+persSync();
+if(!persHas()){cfgToast('En pantalla no hay datos personales tuyos: están los de ejemplo o faltan completar.',true,5000);verUI();return false;}
+if(persHandle&&!persFromFile&&!(await askYes('Tu archivo «'+persFileName+'» todavía no se cargó en esta sesión. Si seguís, se guarda uno con solo los datos que ves en pantalla; si querés conservar los demás, cargalo primero. ¿Seguir?')))return false;
+const txt=persJson();let h=null;
+if(window.showSaveFilePicker){
+try{
+/* el archivo conocido se pisa solo si se leyó en esta sesión: si no, podría tener datos que acá faltan */
+if(persHandle&&persFromFile&&(await persHandle.requestPermission({mode:'readwrite'}))==='granted')h=persHandle;
+if(!h)h=await showSaveFilePicker({suggestedName:'CVAPP-mis-datos.json',types:PERS_TYPES});
+const w=await h.createWritable();await w.write(txt);await w.close();
+}catch(e){if(e&&e.name==='AbortError')return false;console.warn(e);h=null;}
+}
+if(h)await persRemember(h);else{triggerDownload(new Blob([txt],{type:'application/json'}),'CVAPP-mis-datos.json');persFileName='CVAPP-mis-datos.json';}
+persFromFile=true;persMarkSaved();verUI();
+cfgToast(h?'Datos personales guardados en «'+h.name+'».':'Se descargó «CVAPP-mis-datos.json» con tus datos personales.',false,4000);
+return true;
+}
+/* Qué datos personales se verían sin completar (o con los del CV de ejemplo, si el resto ya es de una persona) */
+function persMissing(){
+const S=cvState,falta=[],ej=[];
+const mine=String(S.fullName||'').trim()&&S.fullName!==INITIAL.fullName&&S.fullName!==PH_NAME;
+if(!String(S.fullName||'').trim()||S.fullName===PH_NAME)falta.push('nombre');
+const vis=contactVisible().filter(it=>S.layout==='2-col'||(S.layout==='ats'?it.type!=='birth':ctype(it).one));
+vis.forEach(it=>{const m=ctMark(it);if(m===''||m==='ph')falta.push(CONTACT_TYPES[it.type].label);else if(mine&&m&&m.indexOf('ej:')===0)ej.push(CONTACT_TYPES[it.type].label);});
+if(S.showPhoto&&S.layout!=='ats'){if(S.photoUrl===PH_PHOTO||!S.photoUrl)falta.push('foto');else if(mine&&S.photoUrl===INITIAL.photoUrl)ej.push('foto');}
+if(!S.hiddenSections.includes('references')){
+const r=S.references.map(refMark);
+if(r.some(m=>m===''||m==='ph'))falta.push('referencias');
+if(mine&&r.some(m=>m&&m.indexOf('ej:')===0))ej.push('referencias');
+}
+return {falta:[...new Set(falta)],ej:[...new Set(ej)],any:!!(falta.length||ej.length)};
+}
+const listY=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a[a.length-1];
+function persMissingTxt(m){
+const low=a=>listY(a.map(x=>/^(LinkedIn|GitHub|CUIL)/.test(x)?x:x.charAt(0).toLowerCase()+x.slice(1)));
+return (m.falta.length?'Faltan tus datos personales: '+low(m.falta)+'.':'')+(m.ej.length?(m.falta.length?' ':'')+'Quedan datos del CV de ejemplo: '+low(m.ej)+'.':'');
+}
+let _gateRes=null,_gatePrint=false;
+function persGate(){
+const m=persMissing();
+if(!m.any)return Promise.resolve(true);
+$id('gate-txt').textContent=persMissingTxt(m)+' Si exportás ahora, el CV sale así.';
+uiOpen('gate-modal');
+return new Promise(r=>{_gateRes=r;});
+}
+function gateAns(ok){uiClose('gate-modal');const r=_gateRes;_gateRes=null;if(ok)_gatePrint=true;if(r)r(ok);}
+async function gateLoad(){
+const r=_gateRes;_gateRes=null;uiClose('gate-modal');
+const ok=await persLoad();
+if(r)r(ok?await persGate():false);
+}
+/* Ctrl+P no pasa por los botones de la app: se avisa después */
+window.addEventListener('afterprint',()=>{const m=persMissing();if(m.any&&!_gatePrint)cfgToast('Ojo con lo que acabás de imprimir. '+persMissingTxt(m),true,8000);_gatePrint=false;});
+
+/* --- Textos del CV que repiten un dato personal (se avisa antes de guardarlos en el navegador) --- */
+const flatTxt=v=>txtDecode(String(v==null?'':v).replace(/<[^>]*>/g,' ')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function persLeaks(doc,name){
+const P=cvPers,need=[],nums=[],out=[];
+const bare=v=>flatTxt(v).replace(/^((lic|ing|dr|dra|cr|cra|cdor|cdora|prof|mg|arq|abog|sr|sra|srta)\.?\s+)+/,'');
+const person=(lab,v)=>{const n=bare(v),w=n.split(' ');if(n.length>=5)need.push([lab,n]);if(w.length>2)need.push([lab,w[0]+' '+w[w.length-1]],[lab,w[0]+' '+w[1]]);};
+person('tu nombre',P.fullName);
+P.contacts.forEach(c=>{
+const v=flatTxt(c.value),lab={email:'tu email',phone:'tu teléfono',cuil:'tu CUIL o DNI',birth:'tu fecha de nacimiento',linkedin:'tu LinkedIn',github:'tu GitHub'}[c.type]||'otro dato de contacto';
+if(c.type==='location')return;
+if(c.type==='phone'||c.type==='cuil'){const n=v.replace(/\D/g,'');if(n.length>=7)nums.push([lab,n.slice(-8)]);if(c.type==='cuil'&&n.length===11)nums.push([lab,n.slice(2,10)]);return;}
+if(c.type==='birth'){const f=v.match(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/);if(f)need.push([lab,f[0]]);return;}
+if(c.type==='other'&&!/[@\d]|\.\w/.test(v))return;
+const u=v.replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/+$/,'');if(u.length>=5)need.push([lab,u]);
+});
+P.references.forEach(r=>person('el nombre de una referencia',r.name));
+const c=doc.content,noId=(k,x)=>k==='id'?undefined:x,join=v=>{const o=[];JSON.stringify(v||'',(k,x)=>{if(k!=='id'&&typeof x==='string')o.push(x);return noId(k,x);});return o.join(' \n ');};
+[['el nombre de la versión',name],['Titular',c.jobTitle],['Perfil',c.profileSummary],['Experiencia',join(c.experience)],['Educación',join(c.education)],['Cursos',join(c.courses)],['Habilidades',join(c.skillsHard)],['Competencias',join(c.skillsSoft)],['Idiomas',join(c.languages)],['los títulos de sección',join(c.sectionTitles)]].forEach(([where,v])=>{
+const t=flatTxt(v);if(!t)return;
+const d=(t.match(/\+?\d[\d\s().\/-]{5,}\d/g)||[]).map(x=>x.replace(/\D/g,'')),hit=new Set();
+need.forEach(([l,n])=>{if(t.includes(n))hit.add(l);});
+nums.forEach(([l,n])=>{if(d.some(x=>x.includes(n)))hit.add(l);});
+if(hit.size)out.push(where+': '+listY([...hit]));
+});
+return out;
+}
+
+/* --- Qué se guarda de una versión --- */
+function verStrip(){
+const S=cvState,c={};
+CV_KEYS.forEach(k=>{if(k!=='fullName'&&k!=='contactItems'&&k!=='references')c[k]=clone(S[k]);});
+c.nameMark=S.fullName===INITIAL.fullName?'ej':'';
+c.photoMark=S.photoUrl===INITIAL.photoUrl?'ej':'';
+/* '?' = dato nuevo, todavía sin clave (persSync se la pone antes de guardar) */
+const slot=(m,k)=>m===null?(realKey(k)?k:'?'):(m===''&&realKey(k)?k:m);
+c.contactItems=S.contactItems.map(it=>({k:slot(ctMark(it),it.k),type:it.type,icon:normIcon(it.icon)}));
+c.references=S.references.map(r=>({k:slot(refMark(r),r.k)}));
+const f={};ED_KEYS.forEach(k=>{if(k!=='showGuides')f[k]=clone(S[k]);});
+return {content:c,config:f};
+}
+/* Lo leído del navegador o de un respaldo se valida igual que una importación */
+function verCleanDoc(d){
+const c=d&&d.content;if(!c||typeof c!=='object'||!d.config)throw new Error('versión inválida');
+const src=Object.assign({},c);delete src.fullName;delete src.contactItems;delete src.references;delete src.contact;
+const o=Object.assign({jobTitle:'',profileSummary:'',experience:[],education:[],courses:[],languages:[],sectionTitles:{},sectionIcons:{},hiddenSections:[],showSoftInOneCol:false},normalizeImport({app:'editor-cv-argentina',content:src}));
+/* se conservan los id (los usa el espaciado propio de cada experiencia) y los saltos de línea */
+['experience','education','courses'].forEach(k=>{const seen=new Set();o[k].forEach((it,i)=>{const id=(c[k][i]||{}).id;if(typeof id==='string'&&/^[\w-]{1,60}$/.test(id)&&!seen.has(id))it.id=id;seen.add(it.id);});});
+['skillsHard','skillsSoft'].forEach(k=>{o[k]=(Array.isArray(c[k])?c[k]:[]).slice(0,100).map(x=>persTxt(x));});
+o.languages=(Array.isArray(c.languages)?c.languages:[]).slice(0,50).map(l=>({name:persTxt(l&&l.name),level:persTxt(l&&l.level)}));
+const num=(m,keys)=>{const r={};keys.forEach(k=>{const v=m&&Object.prototype.hasOwnProperty.call(m,k)?Number(m[k]):NaN;if(isFinite(v))r[k]=Math.max(0,Math.min(80,v));});return r;};
+o.sectionSpacing=num(c.sectionSpacing,SECTION_KEYS);o.expSpacing=num(c.expSpacing,o.experience.map(e=>e.id));
+const arr=v=>Array.isArray(v)?v.slice(0,50).filter(x=>x&&typeof x==='object'):[];
+o.contactItems=arr(c.contactItems).map(it=>({k:okKey(it.k),type:hasType(it.type)?it.type:'other',icon:normIcon(it.icon)}));
+o.references=arr(c.references).map(r=>({k:okKey(r.k)}));
+o.nameMark=c.nameMark==='ej'?'ej':'';o.photoMark=c.photoMark==='ej'?'ej':'';
+const cfg=sanitizeConfig(d.config)||{};delete cfg.showGuides;
+return {content:o,config:cfg};
+}
+const verItems=c=>({contactItems:c.contactItems.map((s,i)=>({id:'ct_v'+i,type:s.type,value:ctValue(s.k,s.type),icon:s.icon,k:s.k})),references:c.references.map((s,i)=>Object.assign({id:'ref_v'+i,k:s.k},refValue(s.k)))});
+function verLoadDoc(doc){
+if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+const S=cvState,c=doc.content;
+CV_KEYS.forEach(k=>{if(k!=='fullName'&&k!=='contactItems'&&k!=='references')S[k]=clone(c[k]);});
+S.fullName=c.nameMark==='ej'?INITIAL.fullName:PH_NAME;S.photoUrl=cvPers.photo||(c.photoMark==='ej'&&!persFromFile?INITIAL.photoUrl:PH_PHOTO);
+Object.assign(S,verItems(c));persFill(S);
+Object.assign(S,clone(doc.config));
+_cuilAtsMemo=false;shrinkStack=[];shrinkUpdateUndoBtn();$id('shrink-msg').classList.add('hidden');
+syncTypoStore();syncEditorUI();renderCV();fitPaperToScreen();updateConfigUI();
+/* es otro documento: el historial empieza de cero (si no, Deshacer traería el texto de la versión anterior) */
+clearTimeout(hist.ed.timer);
+Object.assign(hist.ed,{past:[],future:[],cur:snap(ED_KEYS)});Object.assign(hist.cv,{past:[],future:[],cur:snap(CV_KEYS),merge:false});
+updateHistoryButtons();
+}
+
+/* --- Guardado en el navegador --- */
+function verRead(){
+let d=null;try{d=JSON.parse(lsGet(VER_KEY)||'null');}catch(e){}
+const items=(d&&Array.isArray(d.items)?d.items:[]).filter(v=>v&&typeof v==='object'&&/^[\w-]{1,40}$/.test(v.id)&&v.content&&v.config).slice(0,VER_MAX);
+return {items:items,start:d&&items.some(v=>v.id===d.start)?d.start:null};
+}
+function verWrite(d){
+if(lsSet(VER_KEY,JSON.stringify({v:1,start:d.start||null,items:d.items})))return true;
+cfgToast('No se pudo guardar: el navegador bloquea el almacenamiento o se quedó sin espacio.',true,5000);return false;
+}
+const verName=v=>String(v.name||'').replace(/\s+/g,' ').trim().slice(0,60)||'Sin nombre';
+/* Una versión lista para usar (validada) */
+function verGet(id,d){
+const v=(d||verRead()).items.find(x=>x.id===id);if(!v)return null;
+try{const c=verCleanDoc(v);return {id:v.id,name:verName(v),savedAt:+v.savedAt||0,pages:+v.pages||0,content:c.content,config:c.config};}catch(e){console.warn(e);return null;}
+}
+/* Forma única para comparar «lo que hay» con «lo guardado» */
+const ordKeys=v=>Array.isArray(v)?v.map(ordKeys):(v&&typeof v==='object'?Object.keys(v).sort().reduce((o,k)=>{o[k]=ordKeys(v[k]);return o;},{}):v);
+const verCanon=d=>JSON.stringify(ordKeys({content:d.content,config:d.config}));
+const verDirty=()=>verActive?verCanon(verStrip())!==verBase:!!(hist.cv.past.length||hist.ed.past.length);
+function verDetach(){verActive=null;verBase=null;}
+async function verPut(id,name){
+persSync();commitEditor();syncTypoStore();
+const doc=verStrip(),leaks=persLeaks(doc,name);
+if(leaks.length&&!(await askYes('Hay datos personales escritos dentro del texto ('+leaks.join('; ')+'). Si seguís, eso sí queda guardado en el navegador. ¿Guardar igual?')))return false;
+const d=verRead(),now=Date.now();let v=d.items.find(x=>x.id===id);
+if(!v){
+if(d.items.length>=VER_MAX){cfgToast('Ya hay '+VER_MAX+' versiones: borrá una para guardar otra.',true,4000);return false;}
+v={id:id,createdAt:now};d.items.push(v);
+}
+Object.assign(v,{name:name,savedAt:now,pages:pageCount(),content:doc.content,config:doc.config});
+if(!verWrite(d))return false;
+verActive={id:id,name:name,savedAt:now};verBase=verCanon(doc);
+if(window.showOpenFilePicker&&navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+verUI();
+if(persDirty())showDlPanel('Versión «'+name+'» guardada, sin tus datos personales. Guardá esos datos en un archivo tuyo: con ese archivo los volvés a poner en cualquier versión.',[{text:'Guardar mis datos en un archivo',fn:persSave}]);
+else cfgToast('Versión «'+name+'» guardada.');
+return true;
+}
+async function verSave(){
+if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+if(!verActive)return verSaveAs();
+const v=verRead().items.find(x=>x.id===verActive.id);
+if(!v){cfgToast('Esa versión ya no está guardada (se borró). Guardala como nueva.',true,4000);return verSaveAs(verActive.name);}
+if((+v.savedAt||0)>verActive.savedAt&&!(await askYes('«'+verName(v)+'» se guardó después desde otra pestaña. ¿Reemplazar eso por lo que ves acá?')))return false;
+return verPut(v.id,verName(v));
+}
+let _nameCb=null;
+function askName(title,val,cb){$id('name-title').textContent=title;const i=$id('name-input');i.value=val||'';_nameCb=cb;uiOpen('name-modal');i.focus();i.select();}
+function nameOk(){const v=$id('name-input').value.replace(/\s+/g,' ').trim().slice(0,60);if(!v){$id('name-input').focus();return;}uiClose('name-modal');const f=_nameCb;_nameCb=null;if(f)f(v);}
+function verFree(name,except){
+const used=verRead().items.filter(v=>v.id!==except).map(v=>verName(v).toLowerCase());
+if(!used.includes(name.toLowerCase()))return name;
+let n=2;while(used.includes((name+' ('+n+')').toLowerCase()))n++;
+return name+' ('+n+')';
+}
+function verSaveAs(name){
+if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+if(verRead().items.length>=VER_MAX){cfgToast('Ya hay '+VER_MAX+' versiones: borrá una para guardar otra.',true,4000);return;}
+const sug=typeof name==='string'&&name||(verActive?verActive.name:txtDecode(cvState.jobTitle).split(/[|\n]/)[0].trim().slice(0,50));
+askName('Nombre de la versión nueva',verFree(sug||'Mi CV'),n=>verPut(newKey('v'),verFree(n)));
+}
+async function verOpen(id){
+const v=verGet(id);
+if(!v){cfgToast('No se pudo abrir esa versión.',true);verList();return;}
+if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+if(verDirty()&&!(await askYes((verActive?'«'+verActive.name+'» tiene cambios sin guardar.':'Lo que hay en pantalla no está guardado como versión.')+' Si abrís «'+v.name+'» se pierden. ¿Abrir igual?')))return;
+if(verActive)persSync();
+verActive=null;
+verLoadDoc(v);
+verActive={id:v.id,name:v.name,savedAt:v.savedAt};verBase=verCanon(verStrip());
+uiClose('ver-modal');verUI();
+await persAuto();
+}
+function verRename(id){
+const v=verRead().items.find(x=>x.id===id);if(!v)return;
+askName('Cambiar el nombre',verName(v),async n=>{
+n=verFree(n,id);
+if(persLeaks({content:{}},n).length&&!(await askYes('El nombre de la versión incluye un dato personal y queda guardado en el navegador. ¿Usarlo igual?')))return;
+const d=verRead(),w=d.items.find(x=>x.id===id);if(!w)return;
+w.name=n;if(!verWrite(d))return;
+if(verActive&&verActive.id===id)verActive.name=n;
+verList();verUI();
+});
+}
+async function verDelete(id){
+const v=verRead().items.find(x=>x.id===id);if(!v||!(await askYes('¿Borrar la versión «'+verName(v)+'»? No se puede deshacer.')))return;
+const d=verRead();d.items=d.items.filter(x=>x.id!==id);if(d.start===id)d.start=null;
+if(!verWrite(d))return;
+if(verActive&&verActive.id===id)verDetach();
+_cmpUndo=null;verList();verUI();cfgToast('Versión borrada.');
+}
+function verPin(id){const d=verRead();d.start=d.start===id?null:id;if(verWrite(d)){verList();cfgToast(d.start?'Esa versión se va a abrir sola al entrar.':'Al entrar, CVAPP te va a preguntar cuál abrir.',false,3500);}}
+
+/* --- Respaldo de todas las versiones --- */
+function verBackup(){
+const d=verRead();if(!d.items.length)return;
+const blob=new Blob([JSON.stringify({app:'editor-cv-argentina',type:'cv-versiones',version:1,exportedAt:new Date().toISOString(),start:d.start,items:d.items},null,1)],{type:'application/json'});
+const p=n=>String(n).padStart(2,'0'),h=new Date(),name='CVAPP-mis-versiones-'+h.getFullYear()+'-'+p(h.getMonth()+1)+'-'+p(h.getDate())+'.json';
+triggerDownload(blob,name);
+showDlPanel('Respaldo de '+d.items.length+(d.items.length===1?' versión':' versiones')+' en «'+name+'». No incluye tus datos personales: esos están en tu otro archivo.',[{text:'Descargar de nuevo',fn:()=>triggerDownload(blob,name),close:false}],60000);
+}
+async function verRestore(e){
+const file=e.target.files[0];e.target.value='';if(!file)return;
+let src;
+try{
+const j=JSON.parse(await file.text());
+if(!j||j.app!=='editor-cv-argentina'||j.type!=='cv-versiones'||!Array.isArray(j.items))throw new Error('no es un respaldo de versiones de CVAPP.');
+src=j.items.slice(0,50).map(v=>{
+if(!v||!/^[\w-]{1,40}$/.test(v.id))throw new Error('tiene una versión dañada.');
+const c=verCleanDoc(v);return {id:v.id,createdAt:+v.createdAt||0,name:verName(v),savedAt:+v.savedAt||0,pages:+v.pages||0,content:c.content,config:c.config};
+});
+}catch(err){cfgToast('No se pudo traer «'+file.name+'»: '+(err instanceof SyntaxError?'no es un respaldo de CVAPP.':err.message),true,6000);return;}
+const d=verRead(),nw=[],up=[];let same=0,old=0;
+src.forEach(v=>{const w=d.items.find(x=>x.id===v.id);if(!w)nw.push(v);else if(v.savedAt>(+w.savedAt||0))up.push(v);else if(v.savedAt===(+w.savedAt||0))same++;else old++;});
+const room=Math.max(0,VER_MAX-d.items.length),fit=nw.slice(0,room);
+if(!fit.length&&!up.length){cfgToast(nw.length?'No hay lugar: ya hay '+VER_MAX+' versiones. Borrá alguna y probá de nuevo.':'No hay nada para traer: lo guardado acá es igual o más nuevo.',!!nw.length,5000);return;}
+const n=(x,a,b)=>x+' '+(x===1?a:b);
+const parts=[fit.length?n(fit.length,'versión nueva','versiones nuevas'):'',up.length?n(up.length,'más nueva que la guardada acá, que se reemplaza','más nuevas que las guardadas acá, que se reemplazan'):'',same?n(same,'igual','iguales'):'',old?n(old,'más vieja, que no se toca','más viejas, que no se tocan'):'',nw.length>room?n(nw.length-room,'no entra por el tope de '+VER_MAX,'no entran por el tope de '+VER_MAX):''].filter(Boolean);
+if(!(await askYes('Respaldo «'+file.name+'»: '+parts.join('; ')+'. ¿Traerlo?')))return;
+const d2=verRead();
+up.forEach(v=>{const i=d2.items.findIndex(x=>x.id===v.id);if(i>=0)d2.items[i]=v;});
+fit.forEach(v=>{if(d2.items.length<VER_MAX&&!d2.items.some(x=>x.id===v.id))d2.items.push(v);});
+if(!verWrite(d2))return;
+_cmpUndo=null;verList();verUI();
+cfgToast('Respaldo cargado: '+n(fit.length+up.length,'versión','versiones')+'.'+(verActive&&up.some(v=>v.id===verActive.id)?' La que tenés abierta cambió: abrila de nuevo para verla.':''),false,5000);
+}
+
+/* --- Ventanas y panel --- */
+const UI_MODALS=['gate-modal','name-modal','copy-modal','cmp-modal','ver-modal'];
+function uiOpen(id){const m=$id(id);m.classList.remove('hidden');m.classList.add('flex');}
+function uiClose(id){const m=$id(id);m.classList.add('hidden');m.classList.remove('flex');if(id==='gate-modal'&&_gateRes){const r=_gateRes;_gateRes=null;r(false);}}
+document.addEventListener('keydown',e=>{
+if(e.key!=='Escape')return;
+if(!$id('reset-modal').classList.contains('hidden')){closeConfirm();return;}
+const id=UI_MODALS.find(x=>!$id(x).classList.contains('hidden'));if(id)uiClose(id);
+});
+function verWhen(t){
+const d=new Date(+t);if(!+t||isNaN(d))return '';
+const p=n=>String(n).padStart(2,'0'),day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),n=Math.round((day(new Date())-day(d))/864e5),h=p(d.getHours())+':'+p(d.getMinutes());
+return n===0?'hoy '+h:(n===1?'ayer '+h:p(d.getDate())+'/'+p(d.getMonth()+1)+(d.getFullYear()!==new Date().getFullYear()?'/'+d.getFullYear():'')+' '+h);
+}
+const LAY_NAME={'2-col':'2 columnas','1-col':'1 columna',ats:'ATS'};
+const escAttr=t=>escHtml(t).replace(/"/g,'&quot;');
+function verList(){
+const d=verRead(),b='px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs transition';
+$id('ver-title').textContent=verStartMode?'¿Con qué versión querés empezar?':'Mis versiones';
+$id('ver-sub').textContent=d.items.length?'Se guardan en este navegador, sin tu nombre, contacto, foto ni referencias. '+d.items.length+' de '+VER_MAX+'. Con el pin elegís cuál se abre sola al entrar.':'Todavía no hay ninguna. Cargá tu CV y tocá «Guardar como nueva», o traé un respaldo.';
+$id('ver-close').textContent=verStartMode?'Empezar sin abrir ninguna':'Cerrar';
+$id('btn-ver-cmp').disabled=d.items.length<2;$id('btn-ver-bak').disabled=!d.items.length;
+$id('ver-list').innerHTML=d.items.slice().sort((x,y)=>(+y.savedAt||0)-(+x.savedAt||0)).map(v=>{
+const act=verActive&&verActive.id===v.id,pin=d.start===v.id,nm=verName(v),lay=LAY_NAME[v.config.layout]||'';
+return `<div class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border ${act?'border-blue-500 bg-blue-950/40':'border-slate-800 bg-slate-950/40'}"><div class="flex-1" style="min-width:11rem"><div class="text-sm font-medium text-slate-100 leading-snug" style="overflow-wrap:anywhere">${escHtml(nm)}</div><div class="text-[11px] text-slate-400">${[act?'abierta':'',lay,+v.pages?(+v.pages)+(+v.pages===1?' hoja':' hojas'):'',verWhen(v.savedAt)].filter(Boolean).join(' · ')}</div></div><div class="flex items-center gap-1.5"><button onclick="verOpen('${v.id}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition" aria-label="Abrir ${escAttr(nm)}">Abrir</button><button onclick="verPin('${v.id}')" class="${b} ${pin?'text-amber-400':'text-slate-400'}" aria-pressed="${pin}" title="${pin?'Se abre sola al entrar. Tocá para que pregunte':'Abrir esta sola al entrar'}" aria-label="Abrir sola al entrar"><i class="fa-solid fa-thumbtack"></i></button><button onclick="verRename('${v.id}')" class="${b} text-slate-300" title="Cambiar el nombre" aria-label="Cambiar el nombre"><i class="fa-solid fa-pen"></i></button><button onclick="verDelete('${v.id}')" class="${b} text-rose-400" title="Borrar" aria-label="Borrar"><i class="fa-solid fa-trash-can"></i></button></div></div>`;
+}).join('');
+}
+function verOpenList(start){hideDlPanel();verStartMode=start===true;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();verList();uiOpen('ver-modal');}
+let _verUIt=null;
+function verUI(){
+if(!$id('ver-panel')||hist.cv.cur===null)return;
+if(verActive)persSync();
+const n=verRead().items.length,dirty=verActive&&verDirty();
+$id('ver-count').textContent=n?n+' de '+VER_MAX:'';
+const cur=$id('ver-current');
+cur.innerHTML=verActive?'Abierta: <b>'+escHtml(verActive.name)+'</b>'+(dirty?' <span class="text-amber-400">· cambios sin guardar</span>':' <span class="text-emerald-400">· guardada</span>'):(n?'Lo que ves no es una versión guardada.':'Guardá el CV como lo ves y volvé a abrirlo cuando quieras. Tu nombre, contacto, foto y referencias no quedan en el navegador.');
+$id('btn-ver-save').disabled=!!verActive&&!dirty;$id('btn-ver-new').disabled=n>=VER_MAX;
+const st=$id('pers-status'),pd=persDirty();
+if(persHas()){st.innerHTML='<span class="text-emerald-400">Cargados</span>'+(cvPers.fullName?': '+escHtml(txtDecode(cvPers.fullName).replace(/\s+/g,' ').trim()):'')+'. Están solo en esta pestaña.'+(pd?' <span class="text-amber-400">Falta guardarlos en tu archivo.</span>':'');}
+else st.textContent=persFileName?'Tu archivo: «'+persFileName+'». Falta cargarlo.':'Van en un archivo tuyo, que cargás una vez por sesión.';
+$id('pers-file-row').classList.toggle('hidden',!persHandle);
+const m=persMissing();
+$id('pers-bar').classList.toggle('hidden',!m.any);
+if(m.any)$id('pers-bar-txt').textContent=persMissingTxt(m);
+}
+/* El panel se actualiza con cada cambio del CV o del Editor */
+(function(){
+const later=()=>{clearTimeout(_verUIt);_verUIt=setTimeout(verUI,60);};
+const rc=window.renderCV;window.renderCV=function(){const r=rc.apply(this,arguments);later();return r;};
+const uh=window.updateHistoryButtons;window.updateHistoryButtons=function(){const r=uh.apply(this,arguments);later();return r;};
+})();
+window.addEventListener('storage',e=>{if(e.key===VER_KEY){if(!$id('ver-modal').classList.contains('hidden'))verList();verUI();}});
+window.addEventListener('beforeunload',e=>{if(verActive&&verDirty()){e.preventDefault();e.returnValue='';}});
+/* Al entrar: copia de recuperación, si quedó una; si no, la versión fijada con el pin; si no, se pregunta cuál abrir */
+window.addEventListener('load',async()=>{
+const rec=takeRecoveryBackup();
+try{const h=await idbKV('readonly',s=>s.get('archivoDatos'));if(h&&h.getFile){persHandle=h;persFileName=h.name;}}catch(e){}
+const start=()=>{
+const d=verRead();
+if(d.start)verOpen(d.start);
+else if(d.items.length&&!verDirty())verOpenList(true);
+};
+if(rec)setTimeout(()=>askRecovery(rec,start),700);else start();
+verUI();
+});
+
+/* --- Comparar dos versiones y copiar una sección a otras --- */
+const CMP_SECS=[['jobTitle','Titular'],['contact','Contacto: qué datos se muestran'],['profile','Perfil'],['experience','Experiencia'],['education','Educación'],['courses','Cursos y certificaciones'],['skillsHard','Habilidades técnicas'],['skillsSoft','Competencias'],['languages','Idiomas'],['references','Referencias: cuáles se muestran'],['orden','Orden, títulos, íconos y espaciado'],['formato','Diseño, letra y colores']];
+const CMP_KEYS={jobTitle:['jobTitle'],contact:['contactItems'],profile:['profileSummary'],experience:['experience'],education:['education'],courses:['courses'],skillsHard:['skillsHard'],skillsSoft:['skillsSoft','showSoftInOneCol'],languages:['languages'],references:['references'],orden:['sectionTitles','sectionIcons','sectionSpacing']};
+const PAL_NAME={navy:'azul ejecutivo',slate:'gris pizarra',emerald:'verde esmeralda',burgundy:'bordó',monochrome:'monocromático'};
+const secLabel=k=>k==='profile'?'Perfil':SEC_BTN[k][0];
+/* Lo que se compara, sin los id (dos versiones con el mismo texto son iguales aunque se hayan importado por separado) */
+function cmpData(v,key){
+const c=v.content,o={};
+if(key==='formato'){const f=clone(v.config);delete f.sectionOrder;delete f.typoByMode;return f;}
+CMP_KEYS[key].forEach(k=>{o[k]=JSON.parse(JSON.stringify(c[k],(n,x)=>n==='id'?undefined:x));});
+if(key==='orden')o.order=v.config.sectionOrder;else if(key!=='jobTitle')o.hidden=c.hiddenSections.includes(key);
+if(key==='experience')o.sp=c.experience.map(e=>c.expSpacing[e.id]===undefined?null:c.expSpacing[e.id]);
+return o;
+}
+/* Texto de cada parte, en unidades que se comparan enteras: palabras en los párrafos, ítems en las listas */
+function cmpTokens(v,key){
+const c=v.content,f=v.config,NL='\n';
+const words=t=>txtDecode(String(t||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'')).split(/(\n)|[^\S\n]+/).filter(Boolean);
+const lines=a=>a.reduce((o,x,i)=>o.concat(i?[NL]:[],Array.isArray(x)?x:[x]),[]);
+if(key!=='jobTitle'&&key!=='orden'&&key!=='formato'&&c.hiddenSections.includes(key))return ['(sección quitada)'];
+switch(key){
+case 'jobTitle':return words(c.jobTitle);
+case 'profile':return words(c.profileSummary);
+case 'experience':return lines(c.experience.map(e=>words([e.role,e.company,e.location,e.period].filter(Boolean).join(' | ')+'\n'+e.description.replace(/<br>/g,'\n')+'\n')));
+case 'education':return lines(c.education.map(e=>words([e.degree,e.institution,e.period,e.status].filter(Boolean).join(' | '))));
+case 'courses':return lines(c.courses.map(e=>words([e.title,e.institution,e.year].filter(Boolean).join(' | '))));
+case 'skillsHard':case 'skillsSoft':return lines(c[key].map(x=>[x.replace(/\s+/g,' ')]));
+case 'languages':return lines(c.languages.map(l=>[(l.name+': '+l.level).replace(/\s+/g,' ')]));
+case 'contact':return lines(c.contactItems.map(s=>{const e=cvPers.contacts.find(x=>x.k===s.k);return [CONTACT_TYPES[s.type].label+(e?': '+e.value.replace(/\s+/g,' '):'')+({bullet:' (viñeta)',none:' (sin ícono)'}[s.icon]||'')];}));
+case 'references':return lines(c.references.map((s,i)=>{const e=cvPers.references.find(x=>x.k===s.k);return [e?txtDecode(e.name):'Referencia '+(i+1)];}));
+case 'orden':return lines([['Orden: '].concat(f.sectionOrder.map((k,i)=>(i+1)+'. '+secLabel(k)))].concat(SECTION_KEYS.filter(k=>c.sectionTitles[k]).map(k=>['Título de '+secLabel(k)+': '+c.sectionTitles[k]]),SECTION_KEYS.filter(k=>c.sectionIcons[k]).map(k=>[secLabel(k)+': '+(c.sectionIcons[k]==='bullet'?'con viñeta':'sin ícono')]),SECTION_KEYS.filter(k=>c.sectionSpacing[k]!==undefined).map(k=>['Espacio antes de '+secLabel(k)+': '+c.sectionSpacing[k]+'px'])));
+default:return lines([['Diseño: '+(LAY_NAME[f.layout]||'')],['Letra: '+String(f.fontFamily||'').split(',')[0].replace(/'/g,'')],['Tamaño: '+f.fontSize+'px'],['Interlineado: '+f.lineHeight],['Espacio entre secciones: '+f.sectionGap+'px'],['Color: '+(PAL_NAME[f.palette]||f.palette)],['Modo: '+(f.preset==='extended'?'2 páginas':'1 página')],['Foto: '+(f.showPhoto?'sí':'no')],['CUIL / DNI: '+(f.showCuil?'sí':'no')]]);
+}
+}
+/* Diferencia entre dos listas de unidades (subsecuencia común más larga): devuelve qué unidades son propias de cada lado */
+function cmpDiff(a,b){
+const da=a.map(()=>true),db=b.map(()=>true);let s=0,ea=a.length,eb=b.length;
+while(s<ea&&s<eb&&a[s]===b[s]){da[s]=db[s]=false;s++;}
+while(ea>s&&eb>s&&a[ea-1]===b[eb-1]){ea--;eb--;da[ea]=db[eb]=false;}
+const n=ea-s,m=eb-s;
+if(!n||!m||n*m>9e6)return [da,db];
+const W=m+1,T=new Uint16Array((n+1)*W);
+for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)T[i*W+j]=a[s+i]===b[s+j]?T[(i+1)*W+j+1]+1:Math.max(T[(i+1)*W+j],T[i*W+j+1]);
+for(let i=0,j=0;i<n&&j<m;){if(a[s+i]===b[s+j]){da[s+i]=db[s+j]=false;i++;j++;}else if(T[(i+1)*W+j]>=T[i*W+j+1])i++;else j++;}
+return [da,db];
+}
+function cmpHtml(tok,diff,cls,words){
+let h='',on=false;
+if(words){
+diff=diff.slice();
+for(let i=0;i<tok.length;){
+if(diff[i]){i++;continue;}
+let j=i;while(j<tok.length&&!diff[j]&&tok[j]!=='\n')j++;
+if(j-i>0&&j-i<3&&i>0&&j<tok.length&&diff[i-1]&&diff[j])for(let k=i;k<j;k++)diff[k]=true;
+i=Math.max(j,i+1);
+}
+}
+tok.forEach((t,i)=>{
+if(t==='\n'){if(on){h+='</mark>';on=false;}h+='<br>';return;}
+if(diff[i]&&!on){h+='<mark class="'+cls+' rounded px-0.5">';on=true;}
+else if(!diff[i]&&on){h=h.replace(/ $/,'')+'</mark> ';on=false;}
+h+=escHtml(t)+' ';
+});
+return (on?h+'</mark>':h)||'<span class="text-slate-500">(vacío)</span>';
+}
+function cmpOpen(){
+const d=verRead();if(d.items.length<2)return;
+const l=d.items.slice().sort((x,y)=>(+y.savedAt||0)-(+x.savedAt||0)),opt=l.map(v=>'<option value="'+v.id+'">'+escHtml(verName(v))+'</option>').join('');
+const a=$id('cmp-a'),b=$id('cmp-b'),pa=a.value,pb=b.value,has=x=>l.some(v=>v.id===x);
+a.innerHTML=opt;b.innerHTML=opt;
+a.value=has(pa)?pa:(verActive&&has(verActive.id)?verActive.id:l[0].id);
+b.value=has(pb)&&pb!==a.value?pb:l.find(v=>v.id!==a.value).id;
+hideDlPanel();cmpRender();uiOpen('cmp-modal');
+}
+function cmpRender(){
+const d=verRead(),A=verGet($id('cmp-a').value,d),B=verGet($id('cmp-b').value,d),box=$id('cmp-body');
+$id('cmp-undo').classList.toggle('hidden',!_cmpUndo);
+if(!A||!B){box.innerHTML='';return;}
+let n=0;
+const same=A.id===B.id,btn=(v,k)=>`<button onclick="cmpCopy('${v.id}','${k}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 transition"><i class="fa-solid fa-copy text-blue-400"></i> Copiar a otras…</button>`;
+const html=CMP_SECS.map(([k,t])=>{
+const eq=JSON.stringify(ordKeys(cmpData(A,k)))===JSON.stringify(ordKeys(cmpData(B,k)));
+if(!eq)n++;
+const wd=['jobTitle','profile','experience','education','courses'].includes(k),ta=cmpTokens(A,k),tb=cmpTokens(B,k),[da,db]=cmpDiff(ta,tb),txtEq=!da.some(Boolean)&&!db.some(Boolean);
+const side=(v,h)=>`<div class="p-3 bg-slate-950/50 rounded-lg border border-slate-800 min-w-0"><div class="flex flex-wrap items-center justify-between gap-2 mb-2"><span class="text-[11px] font-semibold text-slate-400" style="overflow-wrap:anywhere">${escHtml(v.name)}</span>${btn(v,k)}</div><div class="text-xs text-slate-300 leading-relaxed" style="overflow-wrap:anywhere">${h}</div></div>`;
+return `<details class="rounded-lg border border-slate-800 bg-slate-900" data-sec-cmp="${k}" ${eq?'':'open'}><summary class="cursor-pointer px-3 py-2 text-xs font-medium flex items-center justify-between gap-2"><span>${t}</span><span class="${eq?'text-slate-500':'text-amber-400'} text-[11px]">${eq?'Igual':'Distinto'}</span></summary><div class="px-3 pb-3">${!eq&&txtEq?'<p class="text-[11px] text-slate-400 mb-2">El texto es el mismo: cambia el formato (negrita, espacio) o cuál de tus datos se usa.</p>':''}<div class="grid grid-cols-1 md:grid-cols-2 gap-2">${side(A,cmpHtml(ta,da,'bg-rose-900/70 text-rose-100',wd))}${side(B,cmpHtml(tb,db,'bg-emerald-900/70 text-emerald-100',wd))}</div></div></details>`;
+}).join('');
+box.innerHTML=html;
+$id('cmp-note').textContent=(same?'Elegiste la misma versión de los dos lados.':(n?(n===1?'1 parte distinta':n+' partes distintas')+'. En rojo, lo que está solo en la primera; en verde, solo en la segunda.':'Son iguales.'))+(verActive&&verDirty()&&[A.id,B.id].includes(verActive.id)?' «'+verActive.name+'» tiene cambios sin guardar: acá se compara lo último guardado.':'');
+}
+let _cmpCopy=null,_cmpUndo=null;
+function cmpCopy(id,key){
+const d=verRead(),src=d.items.find(v=>v.id===id);if(!src)return;
+const other=[$id('cmp-a').value,$id('cmp-b').value].find(x=>x!==id);
+_cmpCopy={id:id,key:key};
+$id('copy-title').textContent='Copiar «'+CMP_SECS.find(x=>x[0]===key)[1].split(':')[0]+'» de «'+verName(src)+'» a:';
+$id('copy-list').innerHTML=d.items.filter(v=>v.id!==id).map(v=>'<label class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer"><input type="checkbox" value="'+v.id+'" '+(v.id===other?'checked':'')+' onchange="cmpCopyBtn()" class="mt-0.5"><span style="overflow-wrap:anywhere">'+escHtml(verName(v))+'</span></label>').join('');
+cmpCopyBtn();uiOpen('copy-modal');
+}
+const cmpPicked=()=>[...document.querySelectorAll('#copy-list input:checked')].map(x=>x.value);
+function cmpCopyBtn(){$id('copy-ok').disabled=!cmpPicked().length;}
+/* Reemplaza una parte de «dst» por la de «src» (contenido, y si la sección se muestra o está quitada) */
+function verCopySec(src,dst,key){
+const a=src.content,b=dst.content;
+if(key==='formato'){const o=dst.config.sectionOrder;dst.config=Object.assign(clone(src.config),{sectionOrder:o});return;}
+CMP_KEYS[key].forEach(k=>{b[k]=clone(a[k]);});
+if(key==='experience')b.expSpacing=clone(a.expSpacing);
+if(key==='orden')dst.config.sectionOrder=clone(src.config.sectionOrder);
+else if(key!=='jobTitle'){b.hiddenSections=b.hiddenSections.filter(x=>x!==key);if(a.hiddenSections.includes(key))b.hiddenSections.push(key);}
+}
+/* Lo mismo, sobre la versión que está abierta en pantalla (los demás cambios sin guardar no se tocan) */
+function verPatchScreen(doc,key){
+const S=cvState,cur=verStrip();
+verCopySec(doc,cur,key);
+if(key==='contact'||key==='references'){const k=CMP_KEYS[key][0],o=verItems(cur.content);S[k]=persFill(Object.assign({fullName:S.fullName},{contactItems:o.contactItems,references:o.references}))[k];}
+else (CMP_KEYS[key]||[]).forEach(k=>{S[k]=clone(cur.content[k]);});
+S.expSpacing=clone(cur.content.expSpacing);S.hiddenSections=clone(cur.content.hiddenSections);
+Object.assign(S,clone(cur.config));
+syncTypoStore();syncEditorUI();renderCV();fitPaperToScreen();commitEditor();
+}
+function cmpCopyRun(){
+const c=_cmpCopy,ids=cmpPicked();if(!c||!ids.length)return;
+if(verActive)persSync();
+const d=verRead(),src=verGet(c.id,d);if(!src)return;
+const now=Date.now(),act=verActive&&ids.includes(verActive.id);
+const undo={raw:lsGet(VER_KEY),key:c.key,screen:act?verStrip():null,base:verBase,active:act?verActive.id:null,at:verActive&&verActive.savedAt};
+let n=0;
+ids.forEach(id=>{
+const v=d.items.find(x=>x.id===id);if(!v)return;
+const doc=verCleanDoc(v);verCopySec(src,doc,c.key);
+Object.assign(v,{content:doc.content,config:doc.config,savedAt:now});n++;
+});
+if(!n||!verWrite(d))return;
+undo.after=lsGet(VER_KEY);
+if(act){
+const b=JSON.parse(verBase);verCopySec(src,b,c.key);
+verPatchScreen(src,c.key);
+/* lo guardado y lo que está en pantalla recibieron el mismo cambio */
+verBase=verCanon(b);verActive.savedAt=now;
+const v=d.items.find(x=>x.id===verActive.id);
+checkPageOverflow();setTimeout(()=>{const e=verRead(),w=e.items.find(x=>x.id===v.id);if(w&&!verDirty()&&w.pages!==pageCount()){w.pages=pageCount();const was=_cmpUndo&&_cmpUndo.after===lsGet(VER_KEY);if(verWrite(e)&&was)_cmpUndo.after=lsGet(VER_KEY);}},400);
+}
+_cmpUndo=undo;
+uiClose('copy-modal');cmpRender();verList();verUI();
+cfgToast('Copiado a '+n+(n===1?' versión.':' versiones.'));
+}
+function cmpUndo(){
+const u=_cmpUndo;if(!u)return;
+if(lsGet(VER_KEY)!==u.after){_cmpUndo=null;cmpRender();cfgToast('Ya no se puede deshacer: las versiones cambiaron después de esa copia.',true,4000);return;}
+if(!lsSet(VER_KEY,u.raw)){cfgToast('No se pudo deshacer.',true);return;}
+_cmpUndo=null;
+if(u.active&&verActive&&verActive.id===u.active){verPatchScreen(u.screen,u.key);verBase=u.base;verActive.savedAt=u.at;}
+cmpRender();verList();verUI();cfgToast('Copia deshecha.');
+}
 
 /* ===== Regla de referencia (solo Vista Previa; no se imprime ni se exporta) ===== */
 /* Dibujada en milímetros dentro de la hoja: escala junto con el zoom y mide 21 cm de ancho */
