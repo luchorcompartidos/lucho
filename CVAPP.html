@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="v0.24.2">
+<meta name="app-version" content="v0.24.3">
 <title>Diseñador y Editor Interactivo de CV - Estándar Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -92,6 +92,9 @@ body{display:block!important;height:auto!important;overflow:visible!important}
 .print-sheet:last-child{break-after:auto;page-break-after:auto}
 .pg-clone{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* barra lateral que sigue en otra hoja: el fondo lo ponen los recuadros de cada hoja (detrás del texto) */
+.side-flow{background-color:transparent!important;border-color:transparent!important}
+.side-iso{isolation:isolate}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-track{background:#1e293b}
 ::-webkit-scrollbar-thumb{background:#475569;border-radius:3px}
@@ -1394,7 +1397,7 @@ pick=lo;
 }
 if(pick<0){
 shrinkTry(cur);
-shrinkMsg('No fue posible pasar de '+n0+' a '+target+' páginas respetando los mínimos (letra '+SHRINK_MIN.fontSize+' px, interlineado '+fmtLH(SHRINK_MIN.lineHeight)+', espacio entre secciones '+SHRINK_MIN.sectionGap+' px). No se cambió nada. Probá reduciendo contenido o eliminando alguna sección.',true);
+shrinkMsg('No fue posible pasar de '+n0+' a '+target+' páginas respetando los mínimos (letra '+SHRINK_MIN.fontSize+' px, interlineado '+fmtLH(SHRINK_MIN.lineHeight)+', espacio entre secciones '+SHRINK_MIN.sectionGap+' px). No se cambió nada. '+(document.getElementById('cv-paper').dataset.side?'La que pasa de hoja es la barra lateral: probá con menos habilidades o competencias, o sin la foto.':'Probá reduciendo contenido o eliminando alguna sección.'),true);
 return;
 }
 const t=states[pick],nNew=shrinkTry(t);
@@ -1842,7 +1845,9 @@ fitContacts();
 root.querySelectorAll('.pg-clone').forEach(e=>e.remove());
 paper.querySelectorAll('.cv-ruler-x').forEach(e=>e.remove());
 root.querySelectorAll('.pg-first').forEach(e=>{e.classList.remove('pg-first');e.style.marginTop='';});
-paper.classList.remove('paged');paper.style.height='';
+root.querySelectorAll('.pg-side').forEach(e=>{e.classList.remove('pg-side');e.style.marginTop=e.style.marginBottom='';});
+root.querySelectorAll('.side-flow').forEach(e=>e.classList.remove('side-flow'));
+paper.classList.remove('paged','side-iso');paper.style.height='';
 const P=297*MM,PAD=12*MM;
 /* La posición de la hoja se vuelve a leer en cada medición: si el navegador ajusta el scroll (anclaje de scroll) mientras se empuja un bloque, una referencia fija quedaba desfasada y dejaba un hueco en blanco */
 const Ty=()=>paper.getBoundingClientRect().top;
@@ -1862,31 +1867,134 @@ a.classList.add('pg-first');
 }
 maxB=Math.max(maxB,a.getBoundingClientRect().bottom-Ty());
 });
-const n=Math.max(1,Math.ceil((maxB+PAD-2)/P));
+const nR=Math.max(1,Math.ceil((maxB+PAD-2)/P));
+const left=root.querySelector('.col-span-4'),side=left?flowSidebar(left,root,paper,nR):null;
+const n=side?Math.max(nR,side.n):nR;
 if(n>1){
 paper.classList.add('paged');paper.style.setProperty('--cv-pages',n);paper.style.height=(n*297)+'mm';
 for(let k=1;k<n;k++){const rl=document.createElement('div');rl.className='cv-ruler cv-ruler-x no-print';rl.setAttribute('aria-hidden','true');rl.style.top=(k*297)+'mm';rl.innerHTML=RULER_SVG;paper.appendChild(rl);}
 if(cvState.layout!=='ats'){const hd=document.createElement('div');hd.className='pg-clone';hd.textContent='CV de '+n+' Páginas';
 hd.style.cssText='position:absolute;top:8.2mm;right:15mm;font-size:9px;font-weight:300;letter-spacing:.2px;color:#9ca3af;line-height:1;white-space:nowrap;pointer-events:none';
 root.appendChild(hd);}
-const left=root.querySelector('.col-span-4');
-if(left){
-const pr=paper.getBoundingClientRect(),lr=left.getBoundingClientRect();
-for(let k=1;k<n;k++){
-const c=left.cloneNode(true);
-c.classList.add('pg-clone');
-c.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
-c.querySelectorAll('.no-print').forEach(e=>e.remove());
-c.querySelectorAll('[data-sec]').forEach(e=>e.removeAttribute('data-sec'));
-const img=c.querySelector('img');if(img&&img.parentElement!==c)img.parentElement.remove();
-c.insertAdjacentHTML('afterbegin','<div style="padding-bottom:8px;border-bottom:1px solid var(--cv-border-color);max-width:100%"><div class="font-bold leading-tight text-[var(--cv-primary-color)]" style="font-size:1.15em;overflow-wrap:anywhere;word-break:break-word">'+escHtml(cvState.fullName)+'</div><div style="font-size:1em;font-style:italic;font-weight:400;color:#64748b;margin-top:3px;line-height:1.25">(cont.) [<span style="font-size:1em;font-style:italic;font-weight:bold;color:#64748b;margin-top:3px;line-height:1.25">Página '+(k+1)+'<span style="font-size:1em;font-style:italic;font-weight:400;color:#64748b;margin-top:3px;line-height:1.25"> de '+n+']</span></span></div></div>');
-c.style.position='absolute';c.style.left=(lr.left-pr.left)+'px';c.style.top=(k*P+PAD)+'px';c.style.width=lr.width+'px';
-root.appendChild(c);
-}}}
-paper.dataset.lastFill=Math.round((maxB-(n-1)*P)/P*100);
+if(side)side.finish(n);
+}
+paper.dataset.lastFill=Math.round(((n>nR?side.end:maxB)-(n-1)*P)/P*100);
+paper.dataset.side=n>nR?'1':'';
 const ind=document.getElementById('page-count-indicator');
-if(ind){ind.innerText=n===1?'1 Página (Perfecto Fit)':n+' Páginas (Extendido)';ind.className=(n===1?'text-emerald-400':'text-amber-400')+' font-semibold';}
+if(ind){ind.innerText=n===1?'1 Página (Perfecto Fit)':n+(n>nR?' Páginas (por la barra lateral)':' Páginas (Extendido)');ind.className=(n===1?'text-emerald-400':'text-amber-400')+' font-semibold';}
 paper.style.zoom=z;
+}
+/* ===== Barra lateral (2 columnas) más larga que la hoja =====
+   Lo que no entra sigue en la hoja siguiente, debajo del nombre y «(cont.)». Los ítems son siempre los de verdad (se editan donde se ven):
+   se los empuja hasta la hoja que les toca, como en la columna derecha, y detrás del texto va un recuadro por hoja.
+   Se corta entre renglones, nunca por el medio: quedan al menos 2 de cada lado o pasa la sección entera, así el título no queda solo.
+   Si la barra entra en la hoja no cambia nada. Las hojas que sobran repiten la barra, con las secciones enteras que entren. */
+const SIDE_PAD=17,SIDE_EDGE=.7*MM;/* relleno y borde del recuadro · franja de abajo que no llega a imprimirse */
+function sideHead(k,n){return '<div style="padding-bottom:8px;border-bottom:1px solid var(--cv-border-color);max-width:100%"><div class="font-bold leading-tight text-[var(--cv-primary-color)]" style="font-size:1.15em;overflow-wrap:anywhere;word-break:break-word">'+escHtml(cvState.fullName)+'</div><div style="font-size:1em;font-style:italic;font-weight:400;color:#64748b;margin-top:3px;line-height:1.25">(cont.) [<span style="font-size:1em;font-style:italic;font-weight:bold;color:#64748b;margin-top:3px;line-height:1.25">Página '+(k+1)+'<span style="font-size:1em;font-style:italic;font-weight:400;color:#64748b;margin-top:3px;line-height:1.25"> de '+n+']</span></span></div></div>';}
+/* Renglones de una sección: los ítems que están a la misma altura (ej. varias habilidades) son uno solo */
+function sideRows(sec){
+const h=sec.querySelector('h3'),body=h&&h.nextElementSibling,rows=[];
+if(body)[...body.children].forEach(e=>{
+if(e.classList.contains('pg-clone'))return;
+const r=e.getBoundingClientRect(),l=rows[rows.length-1];
+if(l&&r.top<l.b-1)l.b=Math.max(l.b,r.bottom);else rows.push({el:e,t:r.top,b:r.bottom});
+});
+return rows;
+}
+function flowSidebar(left,root,paper,nR){
+const P=297*MM,PAD=12*MM,Ty=()=>paper.getBoundingClientRect().top,top=e=>e.getBoundingClientRect().top-Ty(),bot=e=>e.getBoundingClientRect().bottom-Ty();
+const secs=visualKids(left),pr=paper.getBoundingClientRect(),lr=left.getBoundingClientRect();
+if(!secs.length)return null;
+const at=(e,y)=>{e.style.position='absolute';e.style.left=(lr.left-pr.left)+'px';e.style.top=y+'px';e.style.width=lr.width+'px';root.appendChild(e);return e;};
+const secEnd=e=>{const r=sideRows(e);return (r.length?r[r.length-1].b:(e.lastElementChild||e).getBoundingClientRect().bottom)-Ty();};
+const last=secs[secs.length-1],end=()=>secEnd(last),gap=parseFloat(getComputedStyle(last).marginBottom)||0;
+/* el espacio en blanco del final del recuadro se achica antes que pasar de hoja */
+const trim=(e,box,max)=>{const d=bot(box)-max;if(d>0){e.classList.add('pg-side');e.style.marginBottom=Math.max(0,(parseFloat(getComputedStyle(e).marginBottom)||0)-d)+'px';}};
+/* copia limpia de la barra (sin foto ni controles) para las hojas 2 en adelante */
+secs.forEach((e,i)=>{e.dataset.si=i;});
+const tpl=left.cloneNode(true);
+tpl.classList.add('pg-clone');
+tpl.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
+tpl.querySelectorAll('.no-print').forEach(e=>e.remove());
+tpl.querySelectorAll('[data-sec]').forEach(e=>e.removeAttribute('data-sec'));
+const img=tpl.querySelector('img');if(img&&img.parentElement!==tpl)img.parentElement.remove();
+/* Copia en la hoja k: el nombre y, de las secciones pedidas, las que entren enteras en «max» de alto */
+const copy=(k,ok,max)=>{
+const c=tpl.cloneNode(true);c.insertAdjacentHTML('afterbegin',sideHead(k,9));at(c,k*P+PAD);
+const H=()=>c.getBoundingClientRect().height,l=visualKids(c).slice(1).filter(e=>ok(+e.dataset.si)||e.remove());
+if(H()>max){l.forEach(e=>{e.style.display='none';});l.forEach(e=>{e.style.display='';if(H()>max)e.remove();});}
+return c;
+};
+const boxes=[],heads=[];
+let k=0,s0=0,r0=0,t0=lr.top-pr.top;
+/* Dónde cortar la hoja: antes del renglón r de la sección s (r=0: la sección entera pasa a la hoja siguiente) */
+const findCut=lim=>{
+for(let s=s0;s<secs.length;s++){
+const rows=sideRows(secs[s]),ini=s===s0?r0:0;
+let i=rows.findIndex((w,j)=>j>=ini&&w.b-Ty()>lim);
+if(i<0){if(s>s0&&secEnd(secs[s])>lim)return {s:s,r:0};continue;}
+if(rows.length-i<2)i=Math.max(ini,rows.length-2);
+if(i-ini<2){if(s>s0)return {s:s,r:0};i=Math.max(i,ini+1);if(i>=rows.length)continue;}
+return {s:s,r:i};
+}
+return null;
+};
+while(end()+SIDE_PAD>(k+1)*P-SIDE_EDGE&&k<30){
+const c=findCut((k+1)*P-PAD-SIDE_PAD);
+if(!c)break;
+const sec=secs[c.s],rows=sideRows(sec),y0=c.r?rows[c.r].t-Ty():top(sec);
+/* un solo ítem más alto que la hoja no se puede cortar: sigue de largo y se retoma en la hoja donde termina */
+if(y0>=(k+1)*P){k=Math.floor(y0/P);s0=c.s;r0=c.r;continue;}
+boxes.push([t0,Math.min((k+1)*P-PAD,(c.r?rows[c.r-1].b-Ty():secEnd(secs[c.s-1])+gap)+SIDE_PAD)]);
+k++;
+/* título repetido, «Habilidades Técnicas (cont.)», si la sección sigue */
+let tt=null,sp=null,d0=0;
+if(c.r){
+const h=sec.querySelector('h3'),row=rows[c.r].el;
+d0=rows[0].t-h.getBoundingClientRect().bottom;
+tt=h.cloneNode(true);tt.querySelectorAll('.no-print').forEach(e=>e.remove());tt.removeAttribute('data-sec');
+const t=tt.querySelector('[contenteditable]');
+if(t){['contenteditable','onblur','onkeydown'].forEach(a=>t.removeAttribute(a));t.textContent=t.textContent.trim()+' (cont.)';}
+sp=document.createElement(row.parentElement.tagName==='UL'?'li':'div');sp.className='pg-clone';
+sp.style.cssText='display:flow-root;flex:0 0 100%;list-style:none;margin:0;font-size:var(--cv-base-size);line-height:var(--cv-line-height)';
+tt.style.marginBottom='0';sp.appendChild(tt);row.before(sp);
+tt.style.marginBottom=Math.max(0,d0-(row.getBoundingClientRect().top-tt.getBoundingClientRect().bottom))+'px';
+}
+const rest=end()-(c.r?rows[c.r].el.getBoundingClientRect().top-Ty():top(sec))+(tt?tt.getBoundingClientRect().height+d0:0);
+/* si lo que queda termina en esta hoja, arriba se repiten las secciones que ya salieron enteras (el contacto primero) */
+const hd=copy(k,i=>k<nR&&i<c.s,P-2*PAD-rest-SIDE_PAD+1);
+hd.classList.add('side-flow');heads.push([hd,k]);
+const want=bot(hd)-1,mv=tt||sec;
+if(!tt)sec.classList.add('pg-side');
+for(let it=0,m=0;it<4;it++){
+const d=want-top(mv);if(Math.abs(d)<0.5)break;
+m=Math.max(0,m+d);if(tt)sp.style.paddingTop=m+'px';else sec.style.marginTop=m+'px';
+}
+s0=c.s;r0=c.r;t0=k*P+PAD;
+}
+const ns=Math.max(k+1,Math.ceil((end()+SIDE_PAD+SIDE_EDGE-1)/P));
+if(ns>1){
+left.classList.add('side-flow');paper.classList.add('side-iso');
+boxes.push([t0,Math.min(ns*P-SIDE_EDGE,end()+gap+SIDE_PAD)]);
+boxes.forEach(([t,b])=>{
+const f=document.createElement('div');
+f.className='pg-clone cv-sidebar-bg-custom rounded-xl border border-[var(--cv-border-color)]';
+f.style.cssText='z-index:-1;box-sizing:border-box;pointer-events:none;height:'+(b-t)+'px';
+at(f,t);
+});
+}else{
+trim(last,left,P-SIDE_EDGE);
+if(nR===1&&bot(left)>P-PAD)paper.style.height='297mm';
+}
+return {n:ns,end:end(),finish:n=>{
+heads.forEach(([h,k])=>{h.firstElementChild.outerHTML=sideHead(k,n);});
+const m=ns>1?PAD:SIDE_EDGE;
+for(let j=ns;j<n;j++){
+const c=copy(j,()=>true,P-PAD-m+gap);
+c.firstElementChild.outerHTML=sideHead(j,n);
+trim(visualKids(c).pop(),c,(j+1)*P-m);
+}
+}};
 }
 function checkPageOverflow(){clearTimeout(window._pgT);window._pgT=setTimeout(()=>{paginate();requestAnimationFrame(()=>requestAnimationFrame(paginate));},30);}
 window.addEventListener('load',()=>{
@@ -3134,6 +3242,8 @@ lines.push({p:p,g:gi,c:col[gi],y:l.y,x:ss[0].x,size:l.size,segs:ss,text:text,fla
 });
 });
 }
+/* Barra lateral que sigue en otra hoja: su primer renglón repite el título con «(CONT.)». No es otra sección: lo que sigue se suma a la que venía */
+for(let p=2;p<=NP;p++){const L=lines.filter(l=>l.p===p&&l.c===1),i=L.slice(0,3).findIndex(l=>/\(cont\.\)$/i.test(l.flat));L.slice(0,i+1).forEach(l=>lines.splice(lines.indexOf(l),1));}
 {const d=pdfDeinterleave(pdfFlow(lines));lines.length=0;d.forEach(x=>lines.push(x));}
 /* Nombre: el texto más grande de la primera página */
 const p1=lines.filter(l=>l.p===1);

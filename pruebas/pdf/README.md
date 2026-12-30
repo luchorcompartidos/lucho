@@ -18,4 +18,7 @@ Probar:
 - `node test_zip.mjs pdf` (o `docx`): «Guardar CV» desde la v0.23.2 → deja en `out/` el archivo suelto y el `.zip`; revisar con `unzip -l` / `unzip -t` y `cmp` entre el archivo del .zip y el suelto.
 - `node test_ats.mjs`: formato ATS con un CV de 2 hojas, en 2 fuentes y 4 tamaños: ninguna fecha partida en el PDF y Word sin más hojas que el PDF (lo mide con LibreOffice). Termina en `OK` o `REVISAR`.
 - `node test_encabezado.mjs`: titulares difíciles en los 3 diseños, con un CV de 2 hojas: en ATS, ningún «|» y un dato de contacto por renglón; al importar el PDF vuelven el titular, el contacto y todos los puestos, sin repetidos. Termina en `OK` o `REVISAR`.
+- `node test_lateral.mjs` (opcional: un filtro, ej. `larga-h2`, y `native` o `direct`): 2 columnas con la barra lateral más larga que la hoja, con la columna derecha en 1, 2 y 3 hojas, en «Imprimir / PDF» y «Guardar CV → PDF»: ningún texto perdido, cortado ni encimado. Termina en `OK` o `REVISAR`.
+- `node test_lateral_barrido.mjs`: lo mismo en pantalla, en 544 combinaciones (menos de 1 minuto). `node test_lateral_import.mjs`: al importar esos PDF vuelve todo, una sola vez y en su sección.
+- Para comparar con otra versión: `CVAPP_DIR=/carpeta/con/el/CVAPP.html/anterior node test_….mjs`. La consola muestra muchos avisos de estilos: filtrar con `| grep -E "^(ok|MAL|OK|REVISAR|PAGEERR)"`.
 - `python3 esc.py archivo.js`: pasa a `\uXXXX` los caracteres invisibles (la herramienta de escritura los convierte en caracteres reales).

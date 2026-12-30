@@ -5,7 +5,8 @@ const NM = '/opt/npm-tools/node_modules/';
 import path from 'path';
 import { fileURLToPath } from 'url';
 const T = path.dirname(fileURLToPath(import.meta.url)) + '/';
-const LUCHO = path.resolve(T, '../..') + '/';
+// CVAPP_DIR=carpeta: prueba el CVAPP.html de otra carpeta (ej. la versión anterior, para comparar)
+const LUCHO = path.resolve(process.env.CVAPP_DIR || path.resolve(T, '../..')) + '/';
 export const opts = { noTtf: false, noFonts: false };
 function ctype(p) {
   if (p.endsWith('.js') || p.endsWith('.mjs')) return 'text/javascript';
